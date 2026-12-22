@@ -23,7 +23,6 @@ import {
   boundingBoxOf,
   computeViewport,
   createCenteredShape,
-  defaultEmojiSize,
   deleteShape,
   isKeyboardPlaceableKind,
   mintShapeId,
@@ -45,7 +44,6 @@ import {
   type ViewportController,
 } from '@magicpages/kalotyp-core';
 import { buildCoordInputs } from './coord-inputs.js';
-import { buildEmojiPicker, type EmojiPickerHandle } from './emoji-picker.js';
 import { ensureAnnotateFontsLoaded } from './fonts-loader.js';
 import { type AnnotatePanel, buildAnnotatePanel } from './panel.js';
 import { attachPointerDrag, clientToElement, type DragHandlers } from './pointer-drag.js';
@@ -58,7 +56,6 @@ import {
   startArrowGesture,
   startBodyMoveGesture,
   startEllipseGesture,
-  startEmojiGesture,
   startFreehandGesture,
   startRectGesture,
   type ToolGestureContext,
@@ -259,8 +256,6 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
         startTextGesture(event);
         return null;
       }
-      case 'emoji':
-        return startEmojiToolGesture(event);
       default:
         return null;
     }
@@ -323,30 +318,6 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
         setLiveMarquee(null);
       },
     };
-  }
-
-  /**
-   * Emoji tool pointer-down. Clicking an existing emoji selects and moves it
-   * (a body drag) rather than stacking a new one on top — mirroring how the
-   * text tool re-targets existing text. Clicking empty space places a fresh
-   * sticker at the armed glyph + default size.
-   */
-  function startEmojiToolGesture(event: PointerEvent): DragHandlers {
-    const state = store.get();
-    const image = toImageSpace(event);
-    const picked = pickShape(state.shapes, image);
-    if (picked?.kind === 'emoji') {
-      if (state.selectedId !== picked.id) {
-        store.update((current) => selectShape(current, picked.id));
-      }
-      return startBodyMoveGesture(toolContext, event, picked.id, picked, translateShape, (next) =>
-        store.update((current) => replaceShape(current, next)),
-      );
-    }
-    return startEmojiGesture(toolContext, event, {
-      emoji: state.currentStyle.emoji,
-      size: defaultEmojiSize({ width: source.width, height: source.height }),
-    });
   }
 
   function startTextGesture(event: PointerEvent): void {
@@ -449,9 +420,9 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
 
   /**
    * Reflect the active tool / selection in the panel's per-mode controls. Text
-   * mode reveals the font row; emoji mode hides the colour + stroke controls.
-   * When a text shape is selected, the controls mirror that shape's attributes;
-   * otherwise they reflect the current style for new shapes.
+   * mode reveals the font row; a selected emoji or sticker hides the colour +
+   * stroke controls. When a text shape is selected, the controls mirror that
+   * shape's attributes; otherwise they reflect the current style for new shapes.
    */
   function syncToolControls(state: AnnotateState): void {
     const selected = state.selectedId
@@ -460,8 +431,7 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     const selectedText = selected?.kind === 'text' ? selected : undefined;
     const showText = state.activeTool === 'text' || selectedText !== undefined;
     // Emoji and stickers carry their own colours, so both hide the colour row.
-    const showEmoji =
-      state.activeTool === 'emoji' || selected?.kind === 'emoji' || selected?.kind === 'sticker';
+    const showEmoji = selected?.kind === 'emoji' || selected?.kind === 'sticker';
     panel.setControlsMode({ text: showText, emoji: showEmoji });
     if (selectedText) {
       panel.setStyle({
@@ -506,24 +476,6 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     commit();
   }
 
-  /**
-   * Arm an emoji as the current sticker glyph (so the next placement uses it)
-   * and, if an emoji shape is selected, swap that shape's glyph too. Picking
-   * closes the picker so the canvas is free to place the armed emoji.
-   */
-  function applyEmojiSelection(char: string): void {
-    store.update((current) => {
-      let next = setStyle(current, { emoji: char });
-      const selected = selectedShapeOf(current);
-      if (selected?.kind === 'emoji') {
-        next = replaceShape(next, { ...selected, emoji: char });
-      }
-      return next;
-    });
-    commit();
-    emojiPicker.hide();
-  }
-
   // ----- Coordinate inputs (keyboard-only positioning) -----
   // Built first so the panel can host the row in its DOM rhythm. The
   // row is store-free; each typed value commit hands the new shape
@@ -553,19 +505,6 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
   };
   stage.container.addEventListener('pointerdown', blurCoordInputOnStagePointer, true);
 
-  // ----- Emoji sticker picker -----
-  // A self-contained overlay anchored over the stage. Opens when the emoji tool
-  // is selected; picking arms the glyph and closes it (the canvas is then free
-  // to place the sticker). Closing the picker exits to the select tool.
-  const emojiPicker: EmojiPickerHandle = buildEmojiPicker({
-    host: stage.container,
-    onSelect: (char) => applyEmojiSelection(char),
-    onClose: () => {
-      emojiPicker.hide();
-      store.update((current) => setActiveTool(current, 'select'));
-    },
-  });
-
   // ----- Panel -----
   const initialState = store.get();
   const panel: AnnotatePanel = buildAnnotatePanel({
@@ -575,10 +514,6 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     coordInputs: coordInputs.container,
     onSelectTool: (tool) => {
       store.update((current) => setActiveTool(current, tool));
-      // Selecting the emoji tool opens the picker (re-clicking it reopens after
-      // a pick closed it); switching to any other tool closes it.
-      if (tool === 'emoji') emojiPicker.show();
-      else emojiPicker.hide();
     },
     onColorChange: (color) => {
       store.update((current) => {
@@ -627,7 +562,6 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
   const stopFontWatch = ensureAnnotateFontsLoaded(() => paintShapes());
   // Reflect the initial tool/selection in the per-mode control visibility.
   syncToolControls(initialState);
-  if (initialState.activeTool === 'emoji') emojiPicker.show();
   // Seed the per-tool hit-area cursor (see annotate.css).
   stage.container.dataset.tool = initialState.activeTool;
 
@@ -679,11 +613,8 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       lastTool = next.activeTool;
       panel.setActiveTool(next.activeTool);
       // Drives the per-tool hit-area cursor (see annotate.css): `select` →
-      // default arrow, `text` → I-beam, `emoji` → copy, others → crosshair.
+      // default arrow, `text` → I-beam, others → crosshair.
       stage.container.dataset.tool = next.activeTool;
-      // Any programmatic switch away from the emoji tool also dismisses the
-      // picker (e.g. committing text flips back to select).
-      if (next.activeTool !== 'emoji') emojiPicker.hide();
     }
     if (next.currentStyle !== lastStyle) {
       lastStyle = next.currentStyle;
@@ -717,7 +648,6 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       resizeObserver.disconnect();
       stage.container.removeEventListener('pointerdown', blurCoordInputOnStagePointer, true);
       textEditor.destroy();
-      emojiPicker.destroy();
       selectionLayer.destroy();
       stage.container.remove();
       panel.container.remove();
@@ -825,7 +755,7 @@ function rectsIntersect(
  * announcement. Each kind reads as a noun in the announcement
  * sentence — "Rectangle placed at centre. Use arrow keys…".
  */
-function labelForKind(kind: 'rect' | 'ellipse' | 'arrow' | 'emoji'): string {
+function labelForKind(kind: 'rect' | 'ellipse' | 'arrow'): string {
   switch (kind) {
     case 'rect':
       return 'Rectangle';
@@ -833,7 +763,5 @@ function labelForKind(kind: 'rect' | 'ellipse' | 'arrow' | 'emoji'): string {
       return 'Ellipse';
     case 'arrow':
       return 'Arrow';
-    case 'emoji':
-      return 'Emoji';
   }
 }

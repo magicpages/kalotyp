@@ -1,14 +1,15 @@
 /**
- * Sticker tab. Edits the annotate store (stickers are annotate shapes of kind
- * `sticker`), reusing the annotate stage, selection handles, coordinate
- * inputs and keyboard handling. The canvas only selects and moves; placing
- * happens from the library panel.
+ * Sticker tab. Edits the annotate store (stickers and emoji are annotate
+ * shapes), reusing the annotate stage, selection handles, coordinate inputs
+ * and keyboard handling. The canvas only selects and moves; placing happens
+ * from the library panel or the emoji picker.
  */
 
 import {
   type AnnotateState,
   addShape,
   computeViewport,
+  createCenteredEmoji,
   createCenteredSticker,
   deleteShape,
   mintShapeId,
@@ -17,6 +18,7 @@ import {
   pickShape,
   pointDisplayToImage,
   replaceShape,
+  type Shape,
   type SourceImage,
   type Store,
   selectShape,
@@ -32,6 +34,7 @@ import { attachShapeKeyboard } from '../annotate/shape-keyboard.js';
 import { buildAnnotateStage } from '../annotate/stage.js';
 import { startBodyMoveGesture, type ToolGestureContext } from '../annotate/tools.js';
 import type { LibrarySticker } from './assets.js';
+import { buildEmojiPicker } from './emoji-picker.js';
 import type { StickerLibrary } from './library.js';
 import { buildStickerPanel } from './panel.js';
 
@@ -140,19 +143,32 @@ export function mountStickerUtility(options: MountStickerOptions): MountStickerH
   };
   stage.container.addEventListener('pointerdown', blurCoordInputOnStagePointer, true);
 
-  function place(sticker: LibrarySticker): void {
+  function addCentred(create: (id: string) => Shape, label: string): void {
     store.update((current) => {
       const { id, nextShapeNumber } = mintShapeId(current);
-      return {
-        ...addShape(current, createCenteredSticker(sticker, { imageSize, id })),
-        nextShapeNumber,
-      };
+      return { ...addShape(current, create(id)), nextShapeNumber };
     });
     commit();
-    announce(
-      `${sticker.label} sticker placed at centre. Use arrow keys to nudge, or edit coordinates below.`,
+    announce(`${label} placed at centre. Use arrow keys to nudge, or edit coordinates below.`);
+  }
+
+  function place(sticker: LibrarySticker): void {
+    addCentred(
+      (id) => createCenteredSticker(sticker, { imageSize, id }),
+      `${sticker.label} sticker`,
     );
   }
+
+  // Emoji picker: an overlay on the stage. Picking places the emoji and closes
+  // the picker so the placed emoji is visible and its handles are reachable.
+  const emojiPicker = buildEmojiPicker({
+    host: stage.container,
+    onSelect: (char) => {
+      emojiPicker.hide();
+      addCentred((id) => createCenteredEmoji(char, { imageSize, id }), `${char} emoji`);
+    },
+    onClose: () => emojiPicker.hide(),
+  });
 
   const panel = buildStickerPanel({
     initialSet: library.set,
@@ -160,6 +176,7 @@ export function mountStickerUtility(options: MountStickerOptions): MountStickerH
     stickersFor: (set, variant) => library.stickersFor(set, variant),
     coordInputs: coordInputs.container,
     onPick: place,
+    onChooseEmoji: () => emojiPicker.show(),
     onUpload: (file) => {
       panel.setBusy(true);
       void library.upload(file).then((result) => {
@@ -181,6 +198,8 @@ export function mountStickerUtility(options: MountStickerOptions): MountStickerH
     },
     onSetChange: (set) => {
       library.set = set;
+      if (set === 'emoji') emojiPicker.show();
+      else emojiPicker.hide();
     },
     onVariantChange: (variant) => {
       library.variant = variant;
@@ -240,6 +259,7 @@ export function mountStickerUtility(options: MountStickerOptions): MountStickerH
       resizeObserver.disconnect();
       stage.container.removeEventListener('pointerdown', blurCoordInputOnStagePointer, true);
       coordInputs.destroy();
+      emojiPicker.destroy();
       selectionLayer.destroy();
       stage.container.remove();
       panel.container.remove();

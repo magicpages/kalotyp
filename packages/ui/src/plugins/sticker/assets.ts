@@ -1,37 +1,9 @@
 /**
- * Bundled sticker artwork.
- *
- * EU AI labels: the European Commission's icons for labelling AI-generated
- * and AI-modified content, "publicly available for everyone to use freely,
- * without the need for attribution"
+ * Bundled sticker artwork: the European Commission's icons for labelling
+ * AI-generated and AI-modified content, "publicly available for everyone to
+ * use freely, without the need for attribution"
  * (https://digital-strategy.ec.europa.eu/en/policies/eu-icons-labelling-ai-generated-content).
  * The viewBoxes are trimmed to the artwork; the paths are unchanged.
- *
- * Extras: a selection from Microsoft's Fluent Emoji (flat style), MIT-licensed;
- * the licence notice below travels with the bundle.
- */
-
-/*! Fluent Emoji (https://github.com/microsoft/fluentui-emoji)
- * MIT License
- * Copyright (c) Microsoft Corporation.
- *
- * Permission is hereby granted, free of charge, to any person obtaining a copy
- * of this software and associated documentation files (the "Software"), to deal
- * in the Software without restriction, including without limitation the rights
- * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
- * copies of the Software, and to permit persons to whom the Software is
- * furnished to do so, subject to the following conditions:
- *
- * The above copyright notice and this permission notice shall be included in
- * all copies or substantial portions of the Software.
- *
- * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
- * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
- * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
- * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
- * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
- * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
- * SOFTWARE.
  */
 
 import type { StickerAsset } from '@magicpages/kalotyp-core';
@@ -47,24 +19,6 @@ import aiModifiedWhite from './assets/eu/ai-modified-white.svg?raw';
 import aiModifiedWhite50 from './assets/eu/ai-modified-white-50.svg?raw';
 import aiWhite from './assets/eu/ai-white.svg?raw';
 import aiWhite50 from './assets/eu/ai-white-50.svg?raw';
-import cameraWithFlash from './assets/fluent/camera-with-flash.svg?raw';
-import checkMarkButton from './assets/fluent/check-mark-button.svg?raw';
-import collision from './assets/fluent/collision.svg?raw';
-import crossMark from './assets/fluent/cross-mark.svg?raw';
-import fire from './assets/fluent/fire.svg?raw';
-import glowingStar from './assets/fluent/glowing-star.svg?raw';
-import hundredPoints from './assets/fluent/hundred-points.svg?raw';
-import lightBulb from './assets/fluent/light-bulb.svg?raw';
-import megaphone from './assets/fluent/megaphone.svg?raw';
-import newButton from './assets/fluent/new-button.svg?raw';
-import partyPopper from './assets/fluent/party-popper.svg?raw';
-import pushpin from './assets/fluent/pushpin.svg?raw';
-import redHeart from './assets/fluent/red-heart.svg?raw';
-import rocket from './assets/fluent/rocket.svg?raw';
-import sparkles from './assets/fluent/sparkles.svg?raw';
-import speechBalloon from './assets/fluent/speech-balloon.svg?raw';
-import star from './assets/fluent/star.svg?raw';
-import warning from './assets/fluent/warning.svg?raw';
 
 /** A sticker the panel can place: a `StickerAsset` with a stable id for the tile. */
 export interface LibrarySticker extends StickerAsset {
@@ -105,27 +59,6 @@ export function euLabelStickers(variant: EuLabelVariant): ReadonlyArray<LibraryS
     svgSticker(`eu-ai-modified-${variant}`, 'AI modified', markup.modified),
   ];
 }
-
-export const EXTRA_STICKERS: ReadonlyArray<LibrarySticker> = [
-  svgSticker('fluent-red-heart', 'Red heart', redHeart),
-  svgSticker('fluent-star', 'Star', star),
-  svgSticker('fluent-glowing-star', 'Glowing star', glowingStar),
-  svgSticker('fluent-sparkles', 'Sparkles', sparkles),
-  svgSticker('fluent-fire', 'Fire', fire),
-  svgSticker('fluent-collision', 'Collision', collision),
-  svgSticker('fluent-hundred-points', 'Hundred points', hundredPoints),
-  svgSticker('fluent-check-mark-button', 'Check mark', checkMarkButton),
-  svgSticker('fluent-cross-mark', 'Cross mark', crossMark),
-  svgSticker('fluent-warning', 'Warning', warning),
-  svgSticker('fluent-light-bulb', 'Light bulb', lightBulb),
-  svgSticker('fluent-pushpin', 'Pushpin', pushpin),
-  svgSticker('fluent-megaphone', 'Megaphone', megaphone),
-  svgSticker('fluent-speech-balloon', 'Speech balloon', speechBalloon),
-  svgSticker('fluent-party-popper', 'Party popper', partyPopper),
-  svgSticker('fluent-rocket', 'Rocket', rocket),
-  svgSticker('fluent-camera-with-flash', 'Camera with flash', cameraWithFlash),
-  svgSticker('fluent-new-button', 'New', newButton),
-];
 
 /**
  * Wrap SVG markup as a sticker. Every bundled file carries explicit

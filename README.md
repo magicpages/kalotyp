@@ -15,8 +15,8 @@ Nine tools, matching Ghost admin's look and feel:
 - **Crop** — drag handles or pick a ratio (Square, 16:9, 4:3, and more), with exact pixel inputs.
 - **Rotate** & **Flip** — straighten or mirror the image.
 - **Filter** & **Finetune** — one-click looks plus brightness/contrast/saturation/sharpen adjustments.
-- **Annotate** — text (web fonts, bold/italic, alignment), rectangles, ellipses, arrows, freehand, highlighter, and **emoji stickers** (searchable picker, place/move/resize/rotate).
-- **Sticker** — the EU AI-content labels ("AI", "AI generated", "AI modified") in four colourways, a set of Fluent Emoji artwork, and your own logos or images, saved per site in the browser.
+- **Annotate** — text (web fonts, bold/italic, alignment), rectangles, ellipses, arrows, freehand and highlighter.
+- **Sticker** — the EU AI-content labels ("AI", "AI generated", "AI modified") in four colourways, emoji from a searchable picker, and your own logos or images, saved per site in the browser. Stickers move, resize and rotate.
 - **Redact** — black-box or blur over sensitive areas.
 - **Resize** & **Frame** — set output dimensions or add a coloured border.
 
@@ -90,7 +90,7 @@ air-gapped install), the editor falls back to the system font and keeps working;
 saved images bake with whatever font is available. To allow the fonts under a
 content-security policy, permit `fonts.bunny.net` in `style-src`/`font-src`.
 
-The emoji sticker tool works out of the box with **no extra assets** — emoji
+The Sticker tab's emoji work out of the box with **no extra assets** — emoji
 render with the operating system's native colour-emoji font, both in the picker
 and when baked into the image. Nothing is bundled and nothing is fetched from a
 third party, so the 2-file setup above (upload `kalotyp.js` + `kalotyp.css`) is

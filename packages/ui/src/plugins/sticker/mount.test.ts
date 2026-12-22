@@ -1,12 +1,14 @@
 /**
  * Sticker tab behaviour a user relies on: picking a tile places that sticker
  * centred and selected (one undo step), the colourway select swaps which EU
- * label variant gets placed, and Delete removes the selection.
+ * label variant gets placed, the Emoji set places a picked emoji, and Delete
+ * removes the selection.
  */
 
 import {
   type AnnotateState,
   createStore,
+  type EmojiShape,
   initialAnnotateState,
   type SourceImage,
   type StickerShape,
@@ -112,10 +114,35 @@ describe('sticker mount', () => {
     expect(onCommit).toHaveBeenCalledTimes(2);
   });
 
-  it('shows the bundled extras and an upload button for your own stickers', () => {
+  it('opens the emoji picker from the Emoji set and places the pick centred, then closes it', () => {
+    const { store, onCommit } = mount();
+    const picker = stageHost.querySelector<HTMLElement>('[aria-label="Emoji picker"]');
+    expect(picker?.hidden).toBe(true);
+    utilHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-set[data-set="emoji"]')?.click();
+    expect(picker?.hidden).toBe(false);
+
+    const cell = stageHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-emoji-cell');
+    if (!cell) throw new Error('no emoji cell');
+    cell.click();
+
+    const state = store.get();
+    expect(state.shapes).toHaveLength(1);
+    const shape = state.shapes[0] as EmojiShape;
+    expect(shape.kind).toBe('emoji');
+    expect(shape.emoji).toBe(cell.dataset.char);
+    expect(state.selectedId).toBe(shape.id);
+    expect(shape.x + shape.size / 2).toBeCloseTo(800, 0);
+    expect(shape.y + shape.size / 2).toBeCloseTo(450, 0);
+    expect(onCommit).toHaveBeenCalledTimes(1);
+    expect(picker?.hidden).toBe(true);
+
+    // The strip's tile reopens it for the next emoji.
+    utilHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-choose-emoji')?.click();
+    expect(picker?.hidden).toBe(false);
+  });
+
+  it('shows an upload button and a hint in an empty "Yours" set', () => {
     mount();
-    utilHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-set[data-set="extras"]')?.click();
-    expect(tile('Rocket')).toBeTruthy();
     utilHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-set[data-set="custom"]')?.click();
     expect(utilHost.querySelector('.kalotyp-sticker-upload')).toBeTruthy();
     expect(utilHost.querySelector('.kalotyp-sticker-hint')).toBeTruthy();

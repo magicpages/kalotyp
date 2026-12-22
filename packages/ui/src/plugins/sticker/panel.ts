@@ -1,19 +1,22 @@
 /**
- * Sticker tab panel: a set switcher (EU AI labels / Stickers / Yours), a
+ * Sticker tab panel: a set switcher (EU AI labels / Emoji / Yours), a
  * horizontally scrolling strip of tiles for the active set, and the
  * selection row (coordinate inputs + delete). Clicking a tile places that
- * sticker; every action is a plain button, so the whole tab is keyboard-usable.
+ * sticker; the Emoji set's tile opens the emoji picker. Every action is a
+ * plain button, so the whole tab is keyboard-usable.
  */
 
 import { icon } from '../../icons.js';
 import { EU_LABEL_VARIANTS, type EuLabelVariant, type LibrarySticker } from './assets.js';
 import { ACCEPTED_STICKER_TYPES } from './upload.js';
 
-export type StickerSet = 'eu' | 'extras' | 'custom';
+/** Sets whose tiles are image stickers from the library. */
+export type ImageStickerSet = 'eu' | 'custom';
+export type StickerSet = ImageStickerSet | 'emoji';
 
 const SETS: ReadonlyArray<{ readonly id: StickerSet; readonly label: string }> = [
   { id: 'eu', label: 'AI labels' },
-  { id: 'extras', label: 'Stickers' },
+  { id: 'emoji', label: 'Emoji' },
   { id: 'custom', label: 'Yours' },
 ];
 
@@ -21,9 +24,14 @@ export interface StickerPanelOptions {
   readonly initialSet: StickerSet;
   readonly initialVariant: EuLabelVariant;
   /** Stickers shown for a set (the EU set depends on the colourway). */
-  readonly stickersFor: (set: StickerSet, variant: EuLabelVariant) => ReadonlyArray<LibrarySticker>;
+  readonly stickersFor: (
+    set: ImageStickerSet,
+    variant: EuLabelVariant,
+  ) => ReadonlyArray<LibrarySticker>;
   readonly coordInputs: HTMLElement;
   readonly onPick: (sticker: LibrarySticker) => void;
+  /** The Emoji set's "Choose emoji" tile was pressed. */
+  readonly onChooseEmoji: () => void;
   readonly onUpload: (file: File) => void;
   readonly onRemoveCustom: (sticker: LibrarySticker) => void;
   readonly onDeleteSelected: () => void;
@@ -111,10 +119,18 @@ export function buildStickerPanel(options: StickerPanelOptions): StickerPanel {
 
   const uploadButton = document.createElement('button');
   uploadButton.type = 'button';
-  uploadButton.className = 'kalotyp-sticker-tile kalotyp-sticker-upload';
+  uploadButton.className = 'kalotyp-sticker-tile kalotyp-sticker-action kalotyp-sticker-upload';
   uploadButton.innerHTML = `<span class="kalotyp-sticker-tile-art">${icon('upload', { width: 20, height: 20 })}</span><span class="kalotyp-sticker-tile-label">Upload</span>`;
   uploadButton.setAttribute('aria-label', 'Upload an image to your stickers');
   uploadButton.addEventListener('click', () => fileInput.click());
+
+  const emojiButton = document.createElement('button');
+  emojiButton.type = 'button';
+  emojiButton.className =
+    'kalotyp-sticker-tile kalotyp-sticker-action kalotyp-sticker-choose-emoji';
+  emojiButton.innerHTML = `<span class="kalotyp-sticker-tile-art">${icon('emoji', { width: 20, height: 20 })}</span><span class="kalotyp-sticker-tile-label">Choose emoji</span>`;
+  emojiButton.setAttribute('aria-label', 'Choose an emoji');
+  emojiButton.addEventListener('click', () => options.onChooseEmoji());
 
   const selectionRow = document.createElement('div');
   selectionRow.className = 'kalotyp-sticker-selection';
@@ -138,6 +154,10 @@ export function buildStickerPanel(options: StickerPanelOptions): StickerPanel {
     strip.setAttribute('aria-label', setLabel);
     strip.dataset.set = activeSet;
 
+    if (activeSet === 'emoji') {
+      strip.replaceChildren(emojiButton);
+      return;
+    }
     const tiles: HTMLElement[] = [];
     if (activeSet === 'custom') tiles.push(uploadButton);
     for (const sticker of options.stickersFor(activeSet, variant)) {

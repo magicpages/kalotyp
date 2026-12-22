@@ -4,25 +4,20 @@
  * keeps the panel where the user left it.
  */
 
-import {
-  type EuLabelVariant,
-  EXTRA_STICKERS,
-  euLabelStickers,
-  type LibrarySticker,
-} from './assets.js';
+import { type EuLabelVariant, euLabelStickers, type LibrarySticker } from './assets.js';
 import {
   LIBRARY_CHAR_BUDGET,
   libraryCharCount,
   loadCustomStickers,
   saveCustomStickers,
 } from './library-storage.js';
-import type { StickerSet } from './panel.js';
+import type { ImageStickerSet, StickerSet } from './panel.js';
 import { StickerUploadError, stickerFromFile } from './upload.js';
 
 export interface StickerLibrary {
   set: StickerSet;
   variant: EuLabelVariant;
-  stickersFor(set: StickerSet, variant: EuLabelVariant): ReadonlyArray<LibrarySticker>;
+  stickersFor(set: ImageStickerSet, variant: EuLabelVariant): ReadonlyArray<LibrarySticker>;
   /** Add an upload to "Yours"; resolves with a message for the live region. */
   upload(file: File): Promise<{ readonly ok: boolean; readonly message: string }>;
   /** Remove an upload; returns a message for the live region. */
@@ -36,9 +31,7 @@ export function createStickerLibrary(siteScope: string): StickerLibrary {
     set: 'eu',
     variant: 'black',
     stickersFor(set, variant) {
-      if (set === 'eu') return euLabelStickers(variant);
-      if (set === 'extras') return EXTRA_STICKERS;
-      return custom;
+      return set === 'eu' ? euLabelStickers(variant) : custom;
     },
     async upload(file) {
       let sticker: LibrarySticker;

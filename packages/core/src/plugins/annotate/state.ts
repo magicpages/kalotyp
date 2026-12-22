@@ -19,7 +19,7 @@ export type ShapeKind =
  * Tools the annotation plugin exposes. `select` is the picker. Stickers are
  * placed from the Sticker tab's library, not drawn with a tool.
  */
-export type AnnotateTool = Exclude<ShapeKind, 'sticker'> | 'select';
+export type AnnotateTool = Exclude<ShapeKind, 'emoji' | 'sticker'> | 'select';
 
 interface ShapeBase {
   /** Stable per-session id; survives undo/redo. */
@@ -155,8 +155,6 @@ export interface StylePalette {
   readonly fontWeight: TextFontWeight;
   readonly fontStyle: TextFontStyle;
   readonly textAlign: TextAlign;
-  /** The armed emoji for new emoji stickers (see fonts: native OS emoji). */
-  readonly emoji: string;
 }
 
 export interface AnnotateState {
@@ -181,8 +179,6 @@ export const DEFAULT_STROKE_WIDTH = 4;
 /** Default font key for new text shapes; resolves to the system stack. */
 export const DEFAULT_FONT_KEY = 'system';
 
-/** The emoji a fresh editor session arms for the emoji sticker tool. */
-export const DEFAULT_EMOJI = '😀';
 /** Smallest emoji sticker edge in image-space pixels (floor for handle resize). */
 export const EMOJI_MIN_SIZE = 8;
 /**
@@ -196,10 +192,9 @@ export const EMOJI_MIN_SIZE = 8;
 export const EMOJI_MAX_SIZE = 160;
 
 /**
- * Default edge length for a freshly placed emoji sticker, scaled to the image
- * so a sticker reads at a sensible size on both tiny and huge sources — but
- * never past `EMOJI_MAX_SIZE`, so it stays crisp on large images. Shared by
- * click-placement and centre-insert so the two paths agree.
+ * Default edge length for a freshly placed emoji, scaled to the image so it
+ * reads at a sensible size on both tiny and huge sources, but never past
+ * `EMOJI_MAX_SIZE`, so it stays crisp on large images.
  */
 export function defaultEmojiSize(imageSize: {
   readonly width: number;
@@ -212,6 +207,27 @@ export function defaultEmojiSize(imageSize: {
 /** Wrap an angle in degrees into the [0, 360) range. */
 export function normalizeAngle(degrees: number): number {
   return ((degrees % 360) + 360) % 360;
+}
+
+/** Place `emoji` centred on the image at `defaultEmojiSize`. */
+export function createCenteredEmoji(
+  emoji: string,
+  ctx: {
+    readonly imageSize: { readonly width: number; readonly height: number };
+    readonly id: string;
+  },
+): EmojiShape {
+  const { imageSize, id } = ctx;
+  const size = defaultEmojiSize(imageSize);
+  return {
+    id,
+    kind: 'emoji',
+    x: Math.round((imageSize.width - size) / 2),
+    y: Math.round((imageSize.height - size) / 2),
+    emoji,
+    size,
+    rotation: 0,
+  };
 }
 
 /** Smallest sticker edge (either axis) in image-space pixels; floor for handle resize. */
@@ -265,7 +281,6 @@ export function defaultStylePalette(): StylePalette {
     fontWeight: 'normal',
     fontStyle: 'normal',
     textAlign: 'left',
-    emoji: DEFAULT_EMOJI,
   };
 }
 
@@ -571,20 +586,17 @@ export function transformShapes(
  * Kinds placeable from the keyboard. Freehand / highlight are excluded;
  * a "default at centre" instance has no honest shape for those.
  */
-export type KeyboardPlaceableKind = 'text' | 'rect' | 'ellipse' | 'arrow' | 'emoji';
+export type KeyboardPlaceableKind = 'text' | 'rect' | 'ellipse' | 'arrow';
 
 export const KEYBOARD_PLACEABLE_KINDS: ReadonlyArray<KeyboardPlaceableKind> = [
   'text',
   'rect',
   'ellipse',
   'arrow',
-  'emoji',
 ];
 
 export function isKeyboardPlaceableKind(kind: ShapeKind): kind is KeyboardPlaceableKind {
-  return (
-    kind === 'text' || kind === 'rect' || kind === 'ellipse' || kind === 'arrow' || kind === 'emoji'
-  );
+  return kind === 'text' || kind === 'rect' || kind === 'ellipse' || kind === 'arrow';
 }
 
 export interface CreateCenteredShapeContext {
@@ -593,8 +605,8 @@ export interface CreateCenteredShapeContext {
   readonly id: string;
 }
 
-/** A `Shape` whose kind is keyboard-placeable (rect / ellipse / arrow / text / emoji). */
-export type KeyboardPlaceableShape = TextShape | RectShape | EllipseShape | ArrowShape | EmojiShape;
+/** A `Shape` whose kind is keyboard-placeable (rect / ellipse / arrow / text). */
+export type KeyboardPlaceableShape = TextShape | RectShape | EllipseShape | ArrowShape;
 
 export function createCenteredShape(
   kind: KeyboardPlaceableKind,
@@ -668,12 +680,6 @@ export function createCenteredShape(
         fontWeight: style.fontWeight,
         fontStyle: style.fontStyle,
       };
-    }
-    case 'emoji': {
-      const size = defaultEmojiSize(imageSize);
-      const x = Math.round(cx - size / 2);
-      const y = Math.round(cy - size / 2);
-      return { id, kind: 'emoji', x, y, emoji: style.emoji, size, rotation: 0 };
     }
   }
 }

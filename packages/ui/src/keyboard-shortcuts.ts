@@ -4,7 +4,7 @@
  * "Ctrl" stands in for Ctrl/Cmd: handlers check `ctrlKey || metaKey`, so one label covers both.
  */
 
-export type KeyboardShortcutContext = 'editor' | 'annotate' | 'redact' | 'text';
+export type KeyboardShortcutContext = 'editor' | 'annotate' | 'sticker' | 'redact' | 'text';
 
 export interface KeyboardShortcut {
   /** Tokens rendered as `<kbd>` pills joined by " + ". Use platform-neutral spelling ("Ctrl", "Esc", "Arrow keys"). */
@@ -73,6 +73,27 @@ export const KEYBOARD_SHORTCUTS: ReadonlyArray<KeyboardShortcut> = [
 
   {
     keys: ['Delete'],
+    description: 'Delete the selected sticker',
+    context: 'sticker',
+  },
+  {
+    keys: ['Arrow keys'],
+    description: 'Nudge the selected sticker by 1 px',
+    context: 'sticker',
+  },
+  {
+    keys: ['Shift', 'Arrow keys'],
+    description: 'Nudge the selected sticker by 10 px',
+    context: 'sticker',
+  },
+  {
+    keys: ['Shift', 'while rotating'],
+    description: 'Snap rotation to 15° steps',
+    context: 'sticker',
+  },
+
+  {
+    keys: ['Delete'],
     description: 'Delete the selected redaction region',
     context: 'redact',
   },
@@ -107,6 +128,7 @@ export const KEYBOARD_SHORTCUTS: ReadonlyArray<KeyboardShortcut> = [
 export const KEYBOARD_SHORTCUT_CONTEXT_LABELS: Readonly<Record<KeyboardShortcutContext, string>> = {
   editor: 'Editor',
   annotate: 'Annotate',
+  sticker: 'Sticker',
   redact: 'Redact',
   text: 'Text editing',
 };

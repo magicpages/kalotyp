@@ -6,6 +6,7 @@ import './styles/finetune.css';
 import './styles/filter.css';
 import './styles/redact.css';
 import './styles/frame.css';
+import './styles/sticker.css';
 import './styles/output.css';
 import './styles/preferences.css';
 import './styles/cheatsheet.css';
@@ -93,6 +94,10 @@ export type { MountRotateHandle, MountRotateOptions } from './plugins/rotate/mou
 export { mountRotateUtility } from './plugins/rotate/mount.js';
 export type { RotatePluginOptions } from './plugins/rotate/plugin.js';
 export { createRotatePlugin } from './plugins/rotate/plugin.js';
+export type { MountStickerHandle, MountStickerOptions } from './plugins/sticker/mount.js';
+export { mountStickerUtility } from './plugins/sticker/mount.js';
+export type { StickerPluginOptions } from './plugins/sticker/plugin.js';
+export { createStickerPlugin } from './plugins/sticker/plugin.js';
 export {
   type OpenPreferencesModalOptions,
   openPreferencesModal,

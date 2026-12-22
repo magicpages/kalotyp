@@ -32,6 +32,7 @@ import {
   Trash2,
   Type as TypeIcon,
   Undo2,
+  Upload as UploadIcon,
 } from 'lucide';
 
 type IconNode = ReadonlyArray<readonly [string, Record<string, string | number>]>;
@@ -93,7 +94,8 @@ export type IconName =
   | 'alignCenter'
   | 'alignRight'
   | 'emoji'
-  | 'search';
+  | 'search'
+  | 'upload';
 
 function resolve(name: IconName): IconNode {
   switch (name) {
@@ -151,6 +153,8 @@ function resolve(name: IconName): IconNode {
       return SmileIcon as IconNode;
     case 'search':
       return SearchIcon as IconNode;
+    case 'upload':
+      return UploadIcon as IconNode;
   }
 }
 

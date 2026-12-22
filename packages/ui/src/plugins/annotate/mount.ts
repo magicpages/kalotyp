@@ -27,6 +27,7 @@ import {
   deleteShape,
   isKeyboardPlaceableKind,
   mintShapeId,
+  onStickerImageReady,
   type Point,
   pickShape,
   pointDisplayToImage,
@@ -50,6 +51,7 @@ import { type AnnotatePanel, buildAnnotatePanel } from './panel.js';
 import { attachPointerDrag, clientToElement, type DragHandlers } from './pointer-drag.js';
 import { paintImageLayer, paintLiveLayer, paintMarqueeLayer, paintShapesLayer } from './render.js';
 import { buildSelectionLayer, selectedShapeOf } from './selection.js';
+import { attachShapeKeyboard } from './shape-keyboard.js';
 import { buildAnnotateStage } from './stage.js';
 import { buildTextEditor } from './text-editor.js';
 import {
@@ -457,7 +459,9 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       : undefined;
     const selectedText = selected?.kind === 'text' ? selected : undefined;
     const showText = state.activeTool === 'text' || selectedText !== undefined;
-    const showEmoji = state.activeTool === 'emoji' || selected?.kind === 'emoji';
+    // Emoji and stickers carry their own colours, so both hide the colour row.
+    const showEmoji =
+      state.activeTool === 'emoji' || selected?.kind === 'emoji' || selected?.kind === 'sticker';
     panel.setControlsMode({ text: showText, emoji: showEmoji });
     if (selectedText) {
       panel.setStyle({
@@ -698,75 +702,14 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     }
   });
 
-  // Delete + Esc + arrow-key keyboard handling. Lives on `document`
-  // while the plugin is mounted; the editor's broader undo/redo
-  // handler already filters out editable targets, so we follow the
-  // same rule.
-  const onKeyDown = (event: KeyboardEvent): void => {
-    const target = event.target as Element | null;
-    if (isEditableTarget(target)) return;
-    const state = store.get();
-    if (event.key === 'Escape') {
-      // While an annotation is selected, Esc deselects (and stops the
-      // editor-level Esc-to-close handler from firing on top).
-      // Without a selection Esc falls through to the editor.
-      if (state.selectedId !== null) {
-        event.preventDefault();
-        event.stopPropagation();
-        store.update((current) => selectShape(current, null));
-        // Announce the deselection — focus doesn't move,
-        // so without this a screen reader user has no cue that
-        // anything changed.
-        announce('Selection cleared.');
-      }
-      return;
-    }
-    if (event.key === 'Delete' || event.key === 'Backspace') {
-      if (state.selectedId === null) return;
-      event.preventDefault();
-      const id = state.selectedId;
-      store.update((current) => deleteShape(current, id));
-      commit();
-      return;
-    }
-    // Arrow-key shape nudging. With a shape
-    // selected, the four arrow keys translate it by 1px in image
-    // space. Holding Shift snaps to a 10× step the way professional
-    // editors handle nudge, so a keyboard-only user can travel
-    // distance quickly without losing precision. The keys only fire
-    // when no input/textarea/contenteditable is focused, so the
-    // user is free to step through coordinate inputs without the
-    // arrow keys hijacking input-internal cursor movement.
-    if (
-      event.key === 'ArrowUp' ||
-      event.key === 'ArrowDown' ||
-      event.key === 'ArrowLeft' ||
-      event.key === 'ArrowRight'
-    ) {
-      const selected = selectedShapeOf(state);
-      if (!selected) return;
-      // Don't nudge when modifier keys other than Shift are held —
-      // OS-level shortcuts (Ctrl/Alt/Meta + Arrow) shouldn't be
-      // consumed by the editor.
-      if (event.ctrlKey || event.altKey || event.metaKey) return;
-      const step = event.shiftKey ? 10 : 1;
-      const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
-      const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;
-      event.preventDefault();
-      const moved = translateShape(selected, dx, dy);
-      store.update((current) => replaceShape(current, moved));
-      commit();
-    }
-  };
-  // Capture-phase so the plugin sees Esc / Delete before the editor's
-  // document-level shortcut handler. The plugin only consumes the
-  // event (with stopPropagation) when it actually acts on it; events
-  // it ignores fall through to the editor.
-  document.addEventListener('keydown', onKeyDown, true);
+  const detachKeyboard = attachShapeKeyboard({ store, commit, announce });
+  // Stickers decode asynchronously; repaint once each image is ready.
+  const stopStickerWatch = onStickerImageReady(paintShapes);
 
   return {
     destroy() {
-      document.removeEventListener('keydown', onKeyDown, true);
+      detachKeyboard();
+      stopStickerWatch();
       stopFontWatch();
       removeHitDrag();
       unsubscribe();
@@ -801,8 +744,9 @@ function applyColorToShape(shape: Shape, color: string): Shape {
     case 'highlight':
       return { ...shape, color };
     case 'emoji':
-      // An emoji carries its own colour; the colour controls are hidden in
-      // emoji mode, so this is unreachable — return it untouched.
+    case 'sticker':
+      // Emoji and stickers carry their own colours; the colour controls are
+      // hidden for them, so this is unreachable. Return the shape untouched.
       return shape;
   }
 }
@@ -821,7 +765,8 @@ function applyStrokeWidthToShape(shape: Shape, strokeWidth: number): Shape {
     case 'highlight':
       return { ...shape, strokeWidth };
     case 'emoji':
-      // No stroke for emoji stickers; the Width control is hidden in emoji mode.
+    case 'sticker':
+      // No stroke for emoji or stickers; the Width control is hidden for them.
       return shape;
   }
 }
@@ -873,13 +818,6 @@ function rectsIntersect(
     a.y + a.height < b.y ||
     b.y + b.height < a.y
   );
-}
-
-function isEditableTarget(target: Element | null): boolean {
-  if (!target) return false;
-  const tag = target.tagName;
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-  return (target as HTMLElement).isContentEditable === true;
 }
 
 /**

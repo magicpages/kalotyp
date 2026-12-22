@@ -9,6 +9,7 @@ import type {
   EmojiShape,
   RectShape,
   Shape,
+  StickerShape,
   TextShape,
 } from '@magicpages/kalotyp-core';
 import { EMOJI_MAX_SIZE } from '@magicpages/kalotyp-core';
@@ -232,5 +233,22 @@ describe('applyCoordEdit', () => {
       rotation: 400,
     }) as EmojiShape;
     expect(next.rotation).toBe(40);
+  });
+
+  it('keeps a sticker undistorted: a width edit rescales the height', () => {
+    const sticker: StickerShape = {
+      id: 's',
+      kind: 'sticker',
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 50,
+      src: 'data:image/svg+xml,',
+      label: 'AI modified',
+      rotation: 0,
+    };
+    expect(
+      applyCoordEdit(sticker, { kind: 'sticker', x: 7, y: 8, width: 100, rotation: -90 }),
+    ).toMatchObject({ x: 7, y: 8, width: 100, height: 25, rotation: 270 });
   });
 });

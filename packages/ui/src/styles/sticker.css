@@ -1,0 +1,209 @@
+/* Sticker tab: set switcher + colourway select, a scrolling strip of tiles,
+ * and the selection row (coordinate inputs + delete). The stage reuses the
+ * annotate stage styles. */
+
+/* Reserve the panel height up front (like annotate) so selecting a sticker,
+ * which reveals the coordinate row, doesn't shrink the stage. */
+.kalotyp-util-main:has(.kalotyp-sticker-panel) {
+  min-height: 270px;
+  align-items: flex-start;
+}
+
+.kalotyp-sticker-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  font-size: var(--kalotyp-text-size);
+}
+
+.kalotyp-sticker-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 12px;
+}
+
+.kalotyp-sticker-set {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--kalotyp-muted);
+  font: inherit;
+  font-size: var(--kalotyp-text-size);
+  font-weight: 500;
+  cursor: pointer;
+  transition: var(--kalotyp-transition);
+}
+
+.kalotyp-sticker-set:hover {
+  color: rgb(var(--color-foreground));
+}
+
+.kalotyp-sticker-set:focus-visible {
+  outline: none;
+  box-shadow: var(--kalotyp-focus-shadow);
+}
+
+.kalotyp-sticker-set[aria-pressed="true"] {
+  background: rgb(var(--color-background));
+  border-color: var(--kalotyp-border);
+  color: rgb(var(--color-foreground));
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.kalotyp-sticker-variant {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--kalotyp-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.kalotyp-sticker-variant[hidden] {
+  display: none;
+}
+
+.kalotyp-sticker-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
+}
+
+.kalotyp-sticker-tile {
+  flex: 0 0 auto;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 56px;
+  min-width: 56px;
+  padding: 4px;
+  border: 1px solid var(--kalotyp-border);
+  border-radius: var(--kalotyp-radius);
+  /* Checkerboard so white and translucent artwork stays visible on any theme. */
+  background-color: rgb(var(--color-background));
+  background-image:
+    linear-gradient(45deg, var(--kalotyp-track) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--kalotyp-track) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--kalotyp-track) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--kalotyp-track) 75%);
+  background-size: 12px 12px;
+  background-position:
+    0 0,
+    0 6px,
+    6px -6px,
+    -6px 0;
+  color: rgb(var(--color-foreground));
+  font: inherit;
+  cursor: pointer;
+  transition: var(--kalotyp-transition);
+}
+
+.kalotyp-sticker-tile:hover:not(:disabled) {
+  border-color: var(--kalotyp-border-strong);
+}
+
+.kalotyp-sticker-tile:focus-visible {
+  outline: none;
+  box-shadow: var(--kalotyp-focus-shadow);
+}
+
+.kalotyp-sticker-tile-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+}
+
+.kalotyp-sticker-tile img {
+  display: block;
+  max-width: 128px;
+  max-height: 100%;
+  pointer-events: none;
+}
+
+.kalotyp-sticker-strip[data-set="extras"] .kalotyp-sticker-tile img,
+.kalotyp-sticker-strip[data-set="custom"] .kalotyp-sticker-tile img {
+  max-width: 44px;
+}
+
+.kalotyp-sticker-upload {
+  background: transparent;
+  border-style: dashed;
+  color: var(--kalotyp-muted);
+}
+
+.kalotyp-sticker-upload .kalotyp-sticker-tile-art {
+  height: auto;
+}
+
+.kalotyp-sticker-upload:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.kalotyp-sticker-tile-label {
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.kalotyp-sticker-custom {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.kalotyp-sticker-remove {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--kalotyp-border);
+  border-radius: 999px;
+  background: rgb(var(--color-background));
+  color: rgb(var(--color-foreground));
+  cursor: pointer;
+}
+
+.kalotyp-sticker-remove:hover {
+  border-color: var(--kalotyp-border-strong);
+}
+
+.kalotyp-sticker-remove:focus-visible {
+  outline: none;
+  box-shadow: var(--kalotyp-focus-shadow);
+}
+
+.kalotyp-sticker-hint {
+  margin: 0;
+  max-width: 280px;
+  color: var(--kalotyp-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.kalotyp-sticker-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: center;
+  gap: 8px 12px;
+}

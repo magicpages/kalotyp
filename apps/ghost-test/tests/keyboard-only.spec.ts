@@ -122,6 +122,7 @@ test('keyboard-only: open → crop → rotate → annotate → finetune → save
   // ----- Switch to Redact and place a region via Insert. -----
   await page.locator('.kalotyp-util-nav-button[data-utility-id="finetune"]').focus();
   await page.keyboard.press('ArrowRight'); // annotate
+  await page.keyboard.press('ArrowRight'); // sticker
   await page.keyboard.press('ArrowRight'); // redact
   await expect(page.locator(':focus')).toHaveAttribute('data-utility-id', 'redact');
   await expect(page.locator('.kalotyp-redact-panel')).toBeVisible();

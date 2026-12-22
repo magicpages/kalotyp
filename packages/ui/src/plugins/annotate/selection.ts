@@ -22,12 +22,15 @@ import {
   boundingBoxOf,
   EMOJI_MAX_SIZE,
   EMOJI_MIN_SIZE,
+  type EmojiShape,
   normalizeAngle,
   type Rect,
   rectFromHandleDrag,
   replaceShape,
   type SelectionHandle,
   type Shape,
+  STICKER_MIN_SIZE,
+  type StickerShape,
   selectionHandlePositions,
   type Viewport,
 } from '@magicpages/kalotyp-core';
@@ -35,8 +38,8 @@ import type { DragHandlers } from './pointer-drag.js';
 import { attachPointerDrag } from './pointer-drag.js';
 import type { ToolGestureContext } from './tools.js';
 
-/** Corner handles shown for emoji stickers (they resize uniformly — no edges). */
-const EMOJI_CORNER_HANDLES: ReadonlyArray<SelectionHandle> = ['tl', 'tr', 'bl', 'br'];
+/** Corner handles shown for emoji and stickers (they resize uniformly — no edges). */
+const UNIFORM_CORNER_HANDLES: ReadonlyArray<SelectionHandle> = ['tl', 'tr', 'bl', 'br'];
 /** Distance (display px) the rotate handle sits beyond the box's top edge. */
 const ROTATE_HANDLE_OFFSET = 24;
 
@@ -97,7 +100,7 @@ export function buildSelectionLayer(options: SelectionLayerOptions): SelectionLa
     );
   }
 
-  // Dedicated rotate handle for emoji stickers — orbits above the box.
+  // Dedicated rotate handle for emoji and stickers — orbits above the box.
   const rotateHandle = document.createElement('button');
   rotateHandle.type = 'button';
   rotateHandle.className = 'kalotyp-annotate-rotate-handle';
@@ -108,7 +111,7 @@ export function buildSelectionLayer(options: SelectionLayerOptions): SelectionLa
   cleanups.push(attachPointerDrag(rotateHandle, (event) => startRotateGesture(toolContext, event)));
 
   function update(shape: Shape | null, viewport: Viewport): void {
-    // The rotate handle is emoji-only; hide it unless an emoji branch re-shows it.
+    // The rotate handle is emoji/sticker-only; hide it unless that branch re-shows it.
     rotateHandle.style.display = 'none';
     if (!shape) {
       hideAll(handleEls);
@@ -135,20 +138,21 @@ export function buildSelectionLayer(options: SelectionLayerOptions): SelectionLa
       hideAll(handleEls);
       return;
     }
-    if (shape.kind === 'emoji') {
-      // Emoji stickers scale uniformly, so only the four corner handles show.
+    if (shape.kind === 'emoji' || shape.kind === 'sticker') {
+      // Emoji and stickers scale uniformly, so only the four corner handles show.
       hideAll(handleEls);
-      const positions = selectionHandlePositions(boundingBoxOf(shape));
-      for (const direction of EMOJI_CORNER_HANDLES) {
+      const box = boundingBoxOf(shape);
+      const positions = selectionHandlePositions(box);
+      for (const direction of UNIFORM_CORNER_HANDLES) {
         const handle = handleEls.get(direction);
         if (handle) positionHandle(handle, imageToDisplay(positions[direction], viewport));
       }
-      // Rotate handle orbits above the box at the sticker's current angle.
+      // Rotate handle orbits above the box at the current angle.
       const center = imageToDisplay(
-        { x: shape.x + shape.size / 2, y: shape.y + shape.size / 2 },
+        { x: box.x + box.width / 2, y: box.y + box.height / 2 },
         viewport,
       );
-      const radius = (shape.size / 2) * viewport.scale + ROTATE_HANDLE_OFFSET;
+      const radius = (box.height / 2) * viewport.scale + ROTATE_HANDLE_OFFSET;
       const theta = (shape.rotation * Math.PI) / 180;
       positionHandle(rotateHandle, {
         x: center.x + radius * Math.sin(theta),
@@ -219,17 +223,17 @@ export function emojiRotationFromPointer(
 }
 
 /**
- * Drag-to-rotate gesture for the emoji rotate handle. Rotates about the box
- * centre; holding Shift snaps to 15° increments. Returns `null` if the selected
- * shape isn't an emoji (defensive — the handle only shows for emoji).
+ * Drag-to-rotate gesture for the emoji/sticker rotate handle. Rotates about the
+ * box centre; holding Shift snaps to 15° increments. Returns `null` if the
+ * selected shape isn't rotatable (defensive — the handle only shows for those).
  */
-function startRotateGesture(ctx: ToolGestureContext, origin: PointerEvent): DragHandlers | null {
+function startRotateGesture(ctx: ToolGestureContext, _origin: PointerEvent): DragHandlers | null {
   const state = ctx.store.get();
   const selected = state.shapes.find((shape) => shape.id === state.selectedId);
-  if (selected?.kind !== 'emoji') return null;
-  const initial = selected;
-  const center = { x: initial.x + initial.size / 2, y: initial.y + initial.size / 2 };
-  void origin;
+  if (selected?.kind !== 'emoji' && selected?.kind !== 'sticker') return null;
+  const initial: EmojiShape | StickerShape = selected;
+  const box = boundingBoxOf(initial);
+  const center = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   return {
     onMove(point) {
       let rotation = emojiRotationFromPointer(center, ctx.toImageSpace(point));
@@ -335,6 +339,8 @@ export function applyHandleDrag(
       const nextY = anchorBottom ? bottom - nextSize : y;
       return { ...shape, x: nextX, y: nextY, size: nextSize };
     }
+    case 'sticker':
+      return resizeStickerFromCorner(shape, direction, image);
     case 'freehand':
     case 'highlight': {
       // Path shapes scale around their bounding-box centre by the
@@ -353,6 +359,38 @@ export function applyHandleDrag(
       return { ...shape, points };
     }
   }
+}
+
+/**
+ * Aspect-locked corner resize: the opposite corner stays anchored and the box
+ * scales by whichever pointer axis moved further, so the artwork never
+ * distorts. Edge handles are hidden for stickers and no-op here.
+ */
+function resizeStickerFromCorner(
+  shape: StickerShape,
+  direction: SelectionHandle,
+  image: { x: number; y: number },
+): StickerShape {
+  const corner =
+    direction === 'tl' || direction === 'tr' || direction === 'bl' || direction === 'br';
+  if (!corner) return shape;
+  const right = shape.x + shape.width;
+  const bottom = shape.y + shape.height;
+  const anchorRight = direction === 'tl' || direction === 'bl';
+  const anchorBottom = direction === 'tl' || direction === 'tr';
+  const dx = anchorRight ? right - image.x : image.x - shape.x;
+  const dy = anchorBottom ? bottom - image.y : image.y - shape.y;
+  const minScale = STICKER_MIN_SIZE / Math.min(shape.width, shape.height);
+  const scale = Math.max(minScale, dx / shape.width, dy / shape.height);
+  const width = Math.round(shape.width * scale);
+  const height = Math.round(shape.height * scale);
+  return {
+    ...shape,
+    x: anchorRight ? right - width : shape.x,
+    y: anchorBottom ? bottom - height : shape.y,
+    width,
+    height,
+  };
 }
 
 function handleLabel(direction: SelectionHandle): string {

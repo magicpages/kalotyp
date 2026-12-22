@@ -3,6 +3,8 @@ import {
   EMOJI_MIN_SIZE,
   type EmojiShape,
   type RectShape,
+  STICKER_MIN_SIZE,
+  type StickerShape,
   type TextShape,
 } from '@magicpages/kalotyp-core';
 import { describe, expect, it } from 'vitest';
@@ -93,6 +95,45 @@ describe('applyHandleDrag — emoji resizes uniformly from the corners', () => {
   it('ignores edge handles (only corners are shown for emoji)', () => {
     for (const dir of ['l', 'r', 't', 'b'] as const) {
       expect(applyHandleDrag(emoji, dir, { x: 300, y: 300 })).toBe(emoji);
+    }
+  });
+});
+
+describe('applyHandleDrag: stickers resize from the corners without distorting', () => {
+  // 4:1 pill, like the EU "AI generated" label.
+  const sticker: StickerShape = {
+    id: 's',
+    kind: 'sticker',
+    x: 100,
+    y: 100,
+    width: 200,
+    height: 50,
+    src: 'data:image/svg+xml,',
+    label: 'AI generated',
+    rotation: 0,
+  };
+
+  it('drags br: top-left stays put, scale follows the axis that moved further', () => {
+    // dx = 300 (1.5×), dy = 60 (1.2×) → 1.5× → 300 × 75.
+    const next = applyHandleDrag(sticker, 'br', { x: 400, y: 160 }) as StickerShape;
+    expect(next).toMatchObject({ x: 100, y: 100, width: 300, height: 75 });
+  });
+
+  it('drags tl: bottom-right stays put', () => {
+    // right=300, bottom=150; dx=100 (0.5×), dy=40 (0.8×) → 0.8× → 160 × 40.
+    const next = applyHandleDrag(sticker, 'tl', { x: 200, y: 110 }) as StickerShape;
+    expect(next).toMatchObject({ x: 140, y: 110, width: 160, height: 40 });
+  });
+
+  it('floors the shorter side at STICKER_MIN_SIZE, keeping the ratio', () => {
+    const next = applyHandleDrag(sticker, 'br', { x: 0, y: 0 }) as StickerShape;
+    expect(next.height).toBe(STICKER_MIN_SIZE);
+    expect(next.width).toBe(STICKER_MIN_SIZE * 4);
+  });
+
+  it('ignores edge handles', () => {
+    for (const dir of ['l', 'r', 't', 'b'] as const) {
+      expect(applyHandleDrag(sticker, dir, { x: 300, y: 300 })).toBe(sticker);
     }
   });
 });

@@ -2,7 +2,8 @@ import { createBakeCanvas, getBakeContext2D } from '../../canvas/bake-canvas.js'
 import type { SourceImage } from '../utility.js';
 import { cssFontString, EMOJI_FONT_STACK } from './fonts.js';
 import { tracePath } from './smooth.js';
-import { assertNever, normalizeTextShape, type Shape } from './state.js';
+import { assertNever, normalizeTextShape, type Shape, type StickerShape } from './state.js';
+import { loadStickerImage, readyStickerImage } from './sticker-images.js';
 import { lineOffset, TEXT_LINE_HEIGHT, textLines } from './text-layout.js';
 
 export interface AnnotateBakeInput {
@@ -52,7 +53,7 @@ export async function bakeAnnotate(
 ): Promise<SourceImage> {
   if (state.shapes.length === 0) return source;
 
-  await awaitFontsForBake(state.shapes);
+  await Promise.all([awaitFontsForBake(state.shapes), awaitStickerImages(state.shapes)]);
 
   const bake = createBakeCanvas(source.width, source.height);
   const ctx = getBakeContext2D(bake);
@@ -100,9 +101,41 @@ export function paintShape(
     case 'emoji':
       paintEmoji(ctx, shape);
       return;
+    case 'sticker':
+      paintSticker(ctx, shape);
+      return;
     default:
       assertNever(shape);
   }
+}
+
+/** Decode every sticker image the bake will draw; failures resolve and are skipped at paint. */
+async function awaitStickerImages(shapes: ReadonlyArray<Shape>): Promise<void> {
+  const sources = new Set<string>();
+  for (const shape of shapes) {
+    if (shape.kind === 'sticker') sources.add(shape.src);
+  }
+  await Promise.all([...sources].map((src) => loadStickerImage(src)));
+}
+
+function paintSticker(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  shape: StickerShape,
+): void {
+  // Not decoded yet (preview before load) or failed to decode: draw nothing.
+  // The preview repaints on `onStickerImageReady`; the bake awaited the decode.
+  const image = readyStickerImage(shape.src);
+  if (!image) return;
+  ctx.save();
+  if (shape.rotation) {
+    const cx = shape.x + shape.width / 2;
+    const cy = shape.y + shape.height / 2;
+    ctx.translate(cx, cy);
+    ctx.rotate((shape.rotation * Math.PI) / 180);
+    ctx.translate(-cx, -cy);
+  }
+  ctx.drawImage(image, shape.x, shape.y, shape.width, shape.height);
+  ctx.restore();
 }
 
 function paintEmoji(

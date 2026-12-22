@@ -5,10 +5,21 @@
 
 import type { Point } from '../../geometry/rect.js';
 
-export type ShapeKind = 'text' | 'rect' | 'ellipse' | 'arrow' | 'freehand' | 'highlight' | 'emoji';
+export type ShapeKind =
+  | 'text'
+  | 'rect'
+  | 'ellipse'
+  | 'arrow'
+  | 'freehand'
+  | 'highlight'
+  | 'emoji'
+  | 'sticker';
 
-/** Tools the annotation plugin exposes. `select` is the picker. */
-export type AnnotateTool = ShapeKind | 'select';
+/**
+ * Tools the annotation plugin exposes. `select` is the picker. Stickers are
+ * placed from the Sticker tab's library, not drawn with a tool.
+ */
+export type AnnotateTool = Exclude<ShapeKind, 'sticker'> | 'select';
 
 interface ShapeBase {
   /** Stable per-session id; survives undo/redo. */
@@ -103,6 +114,25 @@ export interface EmojiShape extends ShapeBase {
   readonly rotation: number;
 }
 
+/**
+ * An image placed on the canvas: a bundled sticker, an EU AI-content label,
+ * or a user upload. `src` is always a `data:` URL so drawing it never taints
+ * the bake canvas, and so the shape survives `structuredClone` into the chain.
+ */
+export interface StickerShape extends ShapeBase {
+  readonly kind: 'sticker';
+  /** Top-left of the (unrotated) sticker box, in image-space pixels. */
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly src: string;
+  /** Human-readable name used for announcements, e.g. "AI generated". */
+  readonly label: string;
+  /** Clockwise rotation in degrees about the box centre (0 = upright). */
+  readonly rotation: number;
+}
+
 export type Shape =
   | TextShape
   | RectShape
@@ -110,7 +140,8 @@ export type Shape =
   | ArrowShape
   | FreehandShape
   | HighlightShape
-  | EmojiShape;
+  | EmojiShape
+  | StickerShape;
 
 export interface StylePalette {
   readonly color: string;
@@ -181,6 +212,47 @@ export function defaultEmojiSize(imageSize: {
 /** Wrap an angle in degrees into the [0, 360) range. */
 export function normalizeAngle(degrees: number): number {
   return ((degrees % 360) + 360) % 360;
+}
+
+/** Smallest sticker edge (either axis) in image-space pixels; floor for handle resize. */
+export const STICKER_MIN_SIZE = 8;
+
+/** What the library hands to `createCenteredSticker`: the asset and its intrinsic size. */
+export interface StickerAsset {
+  readonly src: string;
+  readonly label: string;
+  /** Intrinsic width in pixels; only the ratio to `height` matters. */
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * Place `asset` centred on the image, sized so its longer side is 30% of the
+ * image's shorter edge (never below 48 px). Keeps the asset's aspect ratio.
+ */
+export function createCenteredSticker(
+  asset: StickerAsset,
+  ctx: {
+    readonly imageSize: { readonly width: number; readonly height: number };
+    readonly id: string;
+  },
+): StickerShape {
+  const { imageSize, id } = ctx;
+  const target = Math.max(48, Math.round(Math.min(imageSize.width, imageSize.height) * 0.3));
+  const scale = target / Math.max(asset.width, asset.height, 1);
+  const width = Math.max(STICKER_MIN_SIZE, Math.round(asset.width * scale));
+  const height = Math.max(STICKER_MIN_SIZE, Math.round(asset.height * scale));
+  return {
+    id,
+    kind: 'sticker',
+    x: Math.round((imageSize.width - width) / 2),
+    y: Math.round((imageSize.height - height) / 2),
+    width,
+    height,
+    src: asset.src,
+    label: asset.label,
+    rotation: 0,
+  };
 }
 
 export function defaultStylePalette(): StylePalette {
@@ -316,6 +388,7 @@ export function translateShape(shape: Shape, dx: number, dy: number): Shape {
     case 'rect':
     case 'ellipse':
     case 'emoji':
+    case 'sticker':
       return { ...shape, x: shape.x + dx, y: shape.y + dy };
     case 'arrow':
       return {
@@ -363,6 +436,13 @@ export function mirrorShape(
           x: dims.width - shape.x - shape.size,
           rotation: normalizeAngle(-shape.rotation),
         };
+      case 'sticker':
+        // Like emoji: the artwork isn't flipped (mirrored text reads as broken).
+        return {
+          ...shape,
+          x: dims.width - shape.x - shape.width,
+          rotation: normalizeAngle(-shape.rotation),
+        };
       case 'text':
         return { ...shape, x: dims.width - shape.x };
       case 'arrow':
@@ -386,6 +466,12 @@ export function mirrorShape(
       return {
         ...shape,
         y: dims.height - shape.y - shape.size,
+        rotation: normalizeAngle(180 - shape.rotation),
+      };
+    case 'sticker':
+      return {
+        ...shape,
+        y: dims.height - shape.y - shape.height,
         rotation: normalizeAngle(180 - shape.rotation),
       };
     case 'text':
@@ -443,6 +529,17 @@ export function rotateShape(
       const newX = Math.min(corners[0].x, corners[1].x);
       const newY = Math.min(corners[0].y, corners[1].y);
       return { ...shape, x: newX, y: newY, rotation: normalizeAngle(shape.rotation + turns * 90) };
+    }
+    case 'sticker': {
+      // A non-square box keeps its own width/height and spins with the image:
+      // move its centre, then advance the rotation.
+      const centre = rotatePoint(shape.x + shape.width / 2, shape.y + shape.height / 2);
+      return {
+        ...shape,
+        x: centre.x - shape.width / 2,
+        y: centre.y - shape.height / 2,
+        rotation: normalizeAngle(shape.rotation + turns * 90),
+      };
     }
     case 'text': {
       const p = rotatePoint(shape.x, shape.y);

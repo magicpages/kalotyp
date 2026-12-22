@@ -16,6 +16,7 @@ export type UtilityId =
   | 'finetune'
   | 'redact'
   | 'annotate'
+  | 'sticker'
   | 'trim'
   | 'frame'
   | 'resize';

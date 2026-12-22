@@ -50,6 +50,7 @@ import {
   createRedactPlugin,
   createResizePlugin,
   createRotatePlugin,
+  createStickerPlugin,
   type FocusTrapHandle,
   getSiteScope,
   icon,
@@ -98,6 +99,10 @@ export interface EditorDependencies {
   createFinetunePlugin(options: { panelHost: HTMLElement }): UtilityPlugin<FinetuneState>;
   createFilterPlugin(options: { panelHost: HTMLElement }): UtilityPlugin<FinetuneState>;
   createAnnotatePlugin(options: { panelHost: HTMLElement }): UtilityPlugin<AnnotateState>;
+  createStickerPlugin(options: {
+    panelHost: HTMLElement;
+    siteScope: string;
+  }): UtilityPlugin<AnnotateState>;
   createRedactPlugin(options: { panelHost: HTMLElement }): UtilityPlugin<RedactState>;
   createResizePlugin(options: { panelHost: HTMLElement }): UtilityPlugin<ResizeState>;
   createFramePlugin(options: FrameFactoryOptions): UtilityPlugin<FrameState>;
@@ -114,6 +119,7 @@ const defaultDependencies: EditorDependencies = {
   createFinetunePlugin,
   createFilterPlugin,
   createAnnotatePlugin,
+  createStickerPlugin,
   createRedactPlugin,
   createResizePlugin,
   createFramePlugin,
@@ -127,6 +133,7 @@ const NAV_ORDER: readonly UtilityNavEntry[] = [
   { id: 'filter', label: 'Filter' },
   { id: 'finetune', label: 'Finetune' },
   { id: 'annotate', label: 'Annotate' },
+  { id: 'sticker', label: 'Sticker' },
   { id: 'redact', label: 'Redact' },
   { id: 'resize', label: 'Resize' },
   { id: 'frame', label: 'Frame' },
@@ -631,6 +638,10 @@ async function initialiseSession(
   const filterPlugin = dependencies.createFilterPlugin({ panelHost: shell.utilMain });
 
   const annotatePlugin = dependencies.createAnnotatePlugin({ panelHost: shell.utilMain });
+  const stickerPlugin = dependencies.createStickerPlugin({
+    panelHost: shell.utilMain,
+    siteScope: getSiteScope(options.src),
+  });
   const redactPlugin = dependencies.createRedactPlugin({ panelHost: shell.utilMain });
   const resizePlugin = dependencies.createResizePlugin({ panelHost: shell.utilMain });
   const framePlugin = dependencies.createFramePlugin({
@@ -656,6 +667,17 @@ async function initialiseSession(
     });
   }
   registerSlot(session, annotatePlugin, initCtx);
+  // Stickers are annotate shapes: the Sticker tab edits the annotate slot's
+  // store and bakes with the annotate bake, so either tab can commit them.
+  const annotateSlotForSticker = session.slots.get('annotate');
+  if (annotateSlotForSticker) {
+    session.slots.set('sticker', {
+      id: 'sticker',
+      // Slots are stored type-erased; same cast as the filter slot above.
+      plugin: stickerPlugin as UtilityPlugin<object>,
+      store: annotateSlotForSticker.store,
+    });
+  }
   registerSlot(session, redactPlugin, initCtx);
   registerSlot(session, resizePlugin, initCtx);
   registerSlot(session, framePlugin, initCtx);
@@ -735,7 +757,8 @@ function pluginStateIsNoOp(id: UtilityId, state: object): boolean {
       if (!s) return false;
       return isFinetuneNoOp(s);
     }
-    case 'annotate': {
+    case 'annotate':
+    case 'sticker': {
       const shapes = (state as Partial<AnnotateState>).shapes;
       return Array.isArray(shapes) && shapes.length === 0;
     }

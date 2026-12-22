@@ -132,6 +132,9 @@ Ghost's list but never invoked on images, so it isn't implemented):
 - **Filter** — six presets implemented by writing into the finetune store.
 - **Annotate** — text / rect / ellipse / arrow / freehand / highlight, with
   selection, drag, nudge, mirror/rotate-with-canvas.
+- **Sticker** — image stickers on the annotate store: the EU AI-content
+  labels (4 colourways), Fluent Emoji artwork (MIT, notice kept in the
+  bundle), and per-site custom uploads stored in LocalStorage.
 - **Redact** — pixelate / blur / solid-fill regions.
 - **Frame** — preset borders plus colour control.
 

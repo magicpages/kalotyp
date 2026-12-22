@@ -36,6 +36,9 @@ export default defineConfig({
         // Rolldown-native `output.minify` forces a full JS minify. Don't remove
         // it: the gzip diff is small but the raw/parse cost is not.
         minify: true,
+        // Keep `/*! … */` notices (the bundled Fluent Emoji stickers are MIT and
+        // their licence must ship with the copies).
+        comments: { legal: true, annotation: false, jsdoc: false },
         assetFileNames: (asset) => (asset.name === 'style.css' ? 'kalotyp.css' : '[name][extname]'),
       },
     },

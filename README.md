@@ -16,6 +16,7 @@ Nine tools, matching Ghost admin's look and feel:
 - **Rotate** & **Flip** — straighten or mirror the image.
 - **Filter** & **Finetune** — one-click looks plus brightness/contrast/saturation/sharpen adjustments.
 - **Annotate** — text (web fonts, bold/italic, alignment), rectangles, ellipses, arrows, freehand, highlighter, and **emoji stickers** (searchable picker, place/move/resize/rotate).
+- **Sticker** — the EU AI-content labels ("AI", "AI generated", "AI modified") in four colourways, a set of Fluent Emoji artwork, and your own logos or images, saved per site in the browser.
 - **Redact** — black-box or blur over sensitive areas.
 - **Resize** & **Frame** — set output dimensions or add a coloured border.
 

@@ -4,6 +4,7 @@
  */
 
 import type { Point } from '../../geometry/rect.js';
+import { estimateLineWidth, layoutTextLines } from './text-layout.js';
 
 export type ShapeKind =
   | 'text'
@@ -437,14 +438,21 @@ export function assertNever(value: never): never {
 /**
  * Mirror a shape across an axis of `dims`. Rect/ellipse top-left is
  * remapped so the visible rectangle straddles the same pixels; arrow
- * endpoints and freehand points mirror independently. Text uses its
- * anchor only — the glyph rect walks slightly relative to centre.
+ * endpoints and freehand points mirror independently. Text, emoji and
+ * stickers move to the mirrored spot but stay readable: their artwork is not
+ * flipped, the spin direction reverses on either axis, and text alignment
+ * swaps left and right so a paragraph's ragged edge mirrors too.
+ *
+ * `measureLine` gives text its real rendered width; without it a font-metric
+ * estimate places the block.
  */
 export function mirrorShape(
   shape: Shape,
   axis: 'horizontal' | 'vertical',
   dims: { readonly width: number; readonly height: number },
+  measureLine?: (line: string, shape: TextShape) => number,
 ): Shape {
+  if (shape.kind === 'text') return mirrorText(shape, axis, dims, measureLine);
   if (axis === 'horizontal') {
     switch (shape.kind) {
       case 'rect':
@@ -466,8 +474,6 @@ export function mirrorShape(
           x: dims.width - shape.x - shape.width,
           rotation: normalizeAngle(-shape.rotation),
         };
-      case 'text':
-        return { ...shape, x: dims.width - shape.x };
       case 'arrow':
         return { ...shape, x1: dims.width - shape.x1, x2: dims.width - shape.x2 };
       case 'freehand':
@@ -485,20 +491,17 @@ export function mirrorShape(
     case 'ellipse':
       return { ...shape, y: dims.height - shape.y - shape.height };
     case 'emoji':
-      // `180 - rotation` keeps H∘V consistent with a 180° image rotation.
       return {
         ...shape,
         y: dims.height - shape.y - shape.size,
-        rotation: normalizeAngle(180 - shape.rotation),
+        rotation: normalizeAngle(-shape.rotation),
       };
     case 'sticker':
       return {
         ...shape,
         y: dims.height - shape.y - shape.height,
-        rotation: normalizeAngle(180 - shape.rotation),
+        rotation: normalizeAngle(-shape.rotation),
       };
-    case 'text':
-      return { ...shape, y: dims.height - shape.y };
     case 'arrow':
       return { ...shape, y1: dims.height - shape.y1, y2: dims.height - shape.y2 };
     case 'freehand':
@@ -510,6 +513,21 @@ export function mirrorShape(
     default:
       return assertNever(shape);
   }
+}
+
+function mirrorText(
+  shape: TextShape,
+  axis: 'horizontal' | 'vertical',
+  dims: { readonly width: number; readonly height: number },
+  measureLine: ((line: string, shape: TextShape) => number) | undefined,
+): TextShape {
+  const block = layoutTextLines(normalizeTextShape(shape), (line) =>
+    measureLine ? measureLine(line, shape) : estimateLineWidth(line, shape.fontSize),
+  );
+  if (axis === 'vertical') return { ...shape, y: dims.height - shape.y - block.height };
+  const textAlign: TextAlign =
+    shape.textAlign === 'left' ? 'right' : shape.textAlign === 'right' ? 'left' : 'center';
+  return { ...shape, x: dims.width - shape.x - block.width, textAlign };
 }
 
 /**

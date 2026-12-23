@@ -318,10 +318,10 @@ describe('annotate state', () => {
         'horizontal',
         dims,
       ) as EmojiShape;
-      // Reflection negates the spin direction; box repositions.
+      // Reflection negates the spin direction on either axis; the box repositions.
       expect(h).toMatchObject({ x: 1000 - 100 - 80, y: 50, size: 80, emoji: '😀', rotation: 270 });
       const v = mirrorShape(makeEmoji('e', 100, 50, 80, '😀', 90), 'vertical', dims) as EmojiShape;
-      expect(v).toMatchObject({ x: 100, y: 800 - 50 - 80, size: 80, rotation: 90 });
+      expect(v).toMatchObject({ x: 100, y: 800 - 50 - 80, size: 80, rotation: 270 });
     });
 
     it('rotates an emoji 90° CW keeping it square, advancing its angle', () => {
@@ -386,6 +386,35 @@ describe('annotate state', () => {
       if (next.kind !== 'freehand') throw new Error('expected freehand');
       expect(next.points[0]).toEqual({ x: 900, y: 200 });
       expect(next.points[1]).toEqual({ x: 890, y: 210 });
+    });
+
+    it('moves a text block to the mirrored spot without reversing its lines', () => {
+      const text: TextShape = {
+        id: 't_1',
+        kind: 'text',
+        x: 100,
+        y: 50,
+        text: 'ab\nabcd',
+        fontSize: 20,
+        color: '#000',
+        textAlign: 'left',
+        fontFamily: 'inter',
+        fontWeight: 'normal',
+        fontStyle: 'normal',
+      };
+      const tenPerChar = (line: string) => line.length * 10;
+      // The block is 40 wide (widest line) and 2 × 20 × 1.2 = 48 tall.
+      expect(mirrorShape(text, 'horizontal', dims, tenPerChar)).toMatchObject({
+        x: 1000 - 100 - 40,
+        y: 50,
+        text: 'ab\nabcd',
+        textAlign: 'right',
+      });
+      expect(mirrorShape(text, 'vertical', dims, tenPerChar)).toMatchObject({
+        x: 100,
+        y: 800 - 50 - 48,
+        textAlign: 'left',
+      });
     });
   });
 

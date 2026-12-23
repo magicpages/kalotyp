@@ -62,10 +62,11 @@ describe('sticker transforms', () => {
       y: 50,
       rotation: 330,
     });
+    // Upright stays upright after a vertical flip, so a label stays readable.
     expect(mirrorShape(makeSticker({ rotation: 30 }), 'vertical', dims)).toMatchObject({
       x: 100,
       y: 410,
-      rotation: 150,
+      rotation: 330,
     });
   });
 

@@ -85,8 +85,9 @@ describe('chainWithReadableFlip', () => {
   it('mirrors the sticker position but keeps the artwork upright and unmirrored', () => {
     const chain = chainWithReadableFlip([annotate([label])], { horizontal: true, vertical: false });
     expect(chain?.map((entry) => entry.id)).toEqual(['flip', 'sticker']);
-    const moved = (chain?.[1]?.state as AnnotateState).shapes[0];
-    expect(moved).toMatchObject({ x: 1000 - 100 - 200, y: 50, width: 200, rotation: 0 });
+    expect(chain?.[1]?.state).toMatchObject({
+      shapes: [{ x: 1000 - 100 - 200, y: 50, width: 200, rotation: 0 }],
+    });
   });
 
   it('mirrors the tools the flip moves past so the image matches an appended flip', () => {
@@ -99,12 +100,7 @@ describe('chainWithReadableFlip', () => {
       { horizontal: true, vertical: false },
     );
     expect(chain?.map((entry) => entry.id)).toEqual(['flip', 'sticker', 'crop', 'rotate']);
-    expect((chain?.[2]?.state as CropState).rect).toEqual({
-      x: 600,
-      y: 0,
-      width: 300,
-      height: 500,
-    });
+    expect(chain?.[2]?.state).toMatchObject({ rect: { x: 600, y: 0, width: 300, height: 500 } });
     expect(chain?.[3]?.state).toEqual({ quarterTurns: 3, freeAngle: -5 });
   });
 
@@ -144,9 +140,7 @@ describe('createFlipPreview', () => {
     const horizontal = await preview({ horizontal: true, vertical: false });
     await preview({ horizontal: false, vertical: true });
 
-    expect((horizontal?.bitmap as unknown as { name: string }).name).toBe(
-      'source+finetune+flip,sticker',
-    );
+    expect(horizontal?.bitmap).toEqual({ name: 'source+finetune+flip,sticker' });
     expect(run.mock.calls.filter(([entries]) => entries[0]?.id === 'finetune')).toHaveLength(1);
   });
 

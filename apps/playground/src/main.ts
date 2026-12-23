@@ -40,7 +40,7 @@ const samples = document.getElementById('samples') as HTMLDivElement;
 const result = document.getElementById('result') as HTMLDivElement;
 const resultMeta = document.getElementById('result-meta') as HTMLDivElement;
 const resultImg = document.getElementById('result-img') as HTMLImageElement;
-const resultDownload = document.getElementById('result-download') as HTMLAnchorElement;
+const resultDownload = document.getElementById('result-download') as HTMLButtonElement;
 // Mirror Ghost Admin's Night Shift, which toggles `<html class="dark">`
 // (ghost/admin/app/services/feature.js). The editor's CSS keys off that class,
 // so this re-themes a live editor instantly — no rebuild or reopen needed.
@@ -54,6 +54,15 @@ if (darkToggle instanceof HTMLInputElement) {
 }
 
 let lastObjectUrl: string | null = null;
+let lastDownloadName = '';
+
+resultDownload.addEventListener('click', () => {
+  if (!lastObjectUrl) return;
+  const link = document.createElement('a');
+  link.href = lastObjectUrl;
+  link.download = lastDownloadName;
+  link.click();
+});
 
 function stamp(): string {
   // Wall-clock isn't available to the build at module scope, but it is at
@@ -105,8 +114,7 @@ async function showResult(dest: File): Promise<void> {
   const dimsText = dims ? ` · ${dims.width}×${dims.height}px` : '';
   resultMeta.textContent = `${dest.name} · ${dest.type || 'unknown'} · ${formatBytes(dest.size)}${dimsText}`;
   resultImg.src = lastObjectUrl;
-  resultDownload.href = lastObjectUrl;
-  resultDownload.download = dest.name;
+  lastDownloadName = dest.name;
   result.classList.add('show');
 }
 

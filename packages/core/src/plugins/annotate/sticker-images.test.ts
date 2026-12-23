@@ -5,16 +5,19 @@ import { loadStickerImage, onStickerImageReady, readyStickerImage } from './stic
 
 /**
  * jsdom never fires load events for <img>, so stand in an Image whose decode
- * outcome the test controls by `src`: "ok" loads, "bad" errors, anything else
- * never settles. The cache is module-level and keyed by `src`, so every test
- * uses its own sources.
+ * outcome the test controls by `src`: "ok" loads, "bad" errors, "flaky" hangs
+ * on its first decode and loads on the next, anything else never settles. The
+ * cache is module-level and keyed by `src`, so every test uses its own sources.
  */
+const decodeAttempts = new Map<string, number>();
 class FakeImage {
   onload: (() => void) | null = null;
   onerror: (() => void) | null = null;
   set src(value: string) {
+    const attempt = (decodeAttempts.get(value) ?? 0) + 1;
+    decodeAttempts.set(value, attempt);
     queueMicrotask(() => {
-      if (value.includes('ok')) this.onload?.();
+      if (value.includes('ok') || (value.includes('flaky') && attempt > 1)) this.onload?.();
       else if (value.includes('bad')) this.onerror?.();
     });
   }
@@ -56,6 +59,21 @@ describe('sticker image cache', () => {
     const pending = loadStickerImage('data:hang-1');
     await vi.advanceTimersByTimeAsync(5000);
     expect(await pending).toBeNull();
+  });
+
+  it('decodes again after a timed-out decode, so the sticker is not lost for good', async () => {
+    vi.useFakeTimers();
+    const listener = vi.fn();
+    const stop = onStickerImageReady(listener);
+    const first = loadStickerImage('data:flaky-1');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await first).toBeNull();
+
+    const second = await loadStickerImage('data:flaky-1');
+    expect(second).toBeInstanceOf(FakeImage);
+    expect(readyStickerImage('data:flaky-1')).toBe(second);
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
   });
 });
 

@@ -23,7 +23,9 @@ const readyListeners = new Set<() => void>();
 /**
  * Decode `src` once and cache it. Resolves `null` when the image can't load
  * (corrupt data, no `Image` constructor in this context, or timeout); callers
- * skip drawing in that case rather than failing the bake.
+ * skip drawing in that case rather than failing the bake. A failure is not
+ * cached, so the next call (a repaint, or the bake) decodes again: a decode
+ * that timed out on a busy main thread must not drop the sticker for good.
  */
 export function loadStickerImage(src: string): Promise<HTMLImageElement | null> {
   const cached = cache.get(src);
@@ -31,8 +33,12 @@ export function loadStickerImage(src: string): Promise<HTMLImageElement | null> 
   const entry: CacheEntry = {
     image: null,
     promise: decode(src).then((image) => {
+      if (!image) {
+        if (cache.get(src) === entry) cache.delete(src);
+        return null;
+      }
       entry.image = image;
-      if (image) for (const listener of readyListeners) listener();
+      for (const listener of readyListeners) listener();
       return image;
     }),
   };

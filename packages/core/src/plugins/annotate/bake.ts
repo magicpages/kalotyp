@@ -109,13 +109,20 @@ export function paintShape(
   }
 }
 
-/** Decode every sticker image the bake will draw; failures resolve and are skipped at paint. */
+/**
+ * Decode every sticker image the bake will draw. A failed decode is retried
+ * once (the first attempt may be a preview decode that timed out); a sticker
+ * that still fails is skipped at paint, matching the preview, which can't show
+ * it either.
+ */
 async function awaitStickerImages(shapes: ReadonlyArray<Shape>): Promise<void> {
   const sources = new Set<string>();
   for (const shape of shapes) {
     if (shape.kind === 'sticker') sources.add(shape.src);
   }
-  await Promise.all([...sources].map((src) => loadStickerImage(src)));
+  await Promise.all(
+    [...sources].map(async (src) => (await loadStickerImage(src)) ?? loadStickerImage(src)),
+  );
 }
 
 function paintSticker(

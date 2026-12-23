@@ -179,6 +179,138 @@ describe('coord-inputs row (Phase 6.3 keyboard placement)', () => {
   });
 });
 
+function fieldOf(container: HTMLElement, id: string): HTMLInputElement {
+  const input = container.querySelector<HTMLInputElement>(
+    `.kalotyp-annotate-coords-input[data-field="${id}"]`,
+  );
+  if (!input) throw new Error(`${id} input missing`);
+  return input;
+}
+
+describe('coord-inputs invalid and clamped values', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  it('restores the field from the shape when the input is not a number', () => {
+    const seen: Shape[] = [];
+    const handle = buildCoordInputs({ onShapeChanged: (shape) => seen.push(shape) });
+    document.body.appendChild(handle.container);
+    handle.updateForShape(RECT);
+    const x = fieldOf(handle.container, 'x');
+    x.focus();
+    // A number input sanitises non-numeric text to an empty string.
+    x.value = 'abc';
+    expect(x.value).toBe('');
+    x.dispatchEvent(new Event('change'));
+    expect(seen).toHaveLength(0);
+    expect(x.value).toBe('100');
+  });
+
+  it('restores a cleared field even while it has focus', () => {
+    const handle = buildCoordInputs({ onShapeChanged: () => {} });
+    document.body.appendChild(handle.container);
+    handle.updateForShape(RECT);
+    const width = fieldOf(handle.container, 'width');
+    width.focus();
+    width.value = '';
+    width.dispatchEvent(new Event('change'));
+    expect(width.value).toBe('200');
+  });
+
+  it('shows the clamped value when an emoji size is capped', () => {
+    const seen: Shape[] = [];
+    const handle = buildCoordInputs({ onShapeChanged: (shape) => seen.push(shape) });
+    document.body.appendChild(handle.container);
+    handle.updateForShape(EMOJI);
+    const size = fieldOf(handle.container, 'size');
+    size.focus();
+    size.value = String(EMOJI_MAX_SIZE + 500);
+    size.dispatchEvent(new Event('change'));
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ kind: 'emoji', size: EMOJI_MAX_SIZE });
+    expect(size.value).toBe(String(EMOJI_MAX_SIZE));
+  });
+
+  it('shows the clamped value when an emoji size is already at the cap', () => {
+    const seen: Shape[] = [];
+    const handle = buildCoordInputs({ onShapeChanged: (shape) => seen.push(shape) });
+    document.body.appendChild(handle.container);
+    handle.updateForShape({ ...EMOJI, size: EMOJI_MAX_SIZE });
+    const size = fieldOf(handle.container, 'size');
+    size.value = String(EMOJI_MAX_SIZE + 500);
+    size.dispatchEvent(new Event('change'));
+    expect(size.value).toBe(String(EMOJI_MAX_SIZE));
+  });
+});
+
+describe('coord-inputs Enter key', () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  function pressEnter(input: HTMLInputElement): KeyboardEvent {
+    const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    input.dispatchEvent(event);
+    return event;
+  }
+
+  it('applies the typed value on Enter without a change event and keeps focus', () => {
+    const seen: Shape[] = [];
+    const handle = buildCoordInputs({ onShapeChanged: (shape) => seen.push(shape) });
+    document.body.appendChild(handle.container);
+    handle.updateForShape(RECT);
+    const x = fieldOf(handle.container, 'x');
+    x.focus();
+    x.value = '320';
+    const event = pressEnter(x);
+    expect(event.defaultPrevented).toBe(true);
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ id: 'r', kind: 'rect', x: 320 });
+    expect(document.activeElement).toBe(x);
+    expect(x.value).toBe('320');
+  });
+
+  it('does not commit twice when the blur change follows Enter', () => {
+    const seen: Shape[] = [];
+    const handle = buildCoordInputs({ onShapeChanged: (shape) => seen.push(shape) });
+    document.body.appendChild(handle.container);
+    handle.updateForShape(RECT);
+    const y = fieldOf(handle.container, 'y');
+    y.focus();
+    y.value = '75';
+    pressEnter(y);
+    y.dispatchEvent(new Event('change'));
+    expect(seen).toHaveLength(1);
+  });
+
+  it('restores the field on Enter when the value is not a number', () => {
+    const seen: Shape[] = [];
+    const handle = buildCoordInputs({ onShapeChanged: (shape) => seen.push(shape) });
+    document.body.appendChild(handle.container);
+    handle.updateForShape(RECT);
+    const x = fieldOf(handle.container, 'x');
+    x.focus();
+    x.value = '';
+    pressEnter(x);
+    expect(seen).toHaveLength(0);
+    expect(x.value).toBe('100');
+  });
+
+  it('ignores other keys', () => {
+    const seen: Shape[] = [];
+    const handle = buildCoordInputs({ onShapeChanged: (shape) => seen.push(shape) });
+    document.body.appendChild(handle.container);
+    handle.updateForShape(RECT);
+    const x = fieldOf(handle.container, 'x');
+    x.value = '320';
+    const event = new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true });
+    x.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+    expect(seen).toHaveLength(0);
+  });
+});
+
 describe('applyCoordEdit', () => {
   it('applies the edit to the matching shape kind', () => {
     expect(applyCoordEdit(RECT, { kind: 'rect', x: 1, y: 2, width: 3, height: 4 })).toMatchObject({

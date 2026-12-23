@@ -257,8 +257,10 @@
     padding: 10px 12px;
   }
 
+  /* Ghost's pintura.css forces nav padding, so repeat the 168px the
+   * absolutely positioned history, prefs and close buttons need. */
   .pintura-editor .kalotyp-root > .kalotyp-nav-tools {
-    padding: 8px 100px 8px 12px !important;
+    padding: 8px 168px 8px 12px !important;
   }
 
   .pintura-editor .kalotyp-root[data-env~="landscape"] .kalotyp-util-main,
@@ -333,10 +335,6 @@
   .kalotyp-util-nav {
     mask-image: none;
     -webkit-mask-image: none;
-  }
-  .pintura-editor .kalotyp-root > .kalotyp-nav-tools,
-  .kalotyp-nav-tools {
-    padding-right: 92px !important;
   }
 }
 

@@ -162,7 +162,13 @@ export function buildCoordInputs(options: CoordInputsOptions): CoordInputsHandle
     activeKind = kind;
   }
 
-  function syncValuesFromShape(shape: Shape): void {
+  /**
+   * Write the shape's values into the fields. A focused field is left
+   * alone unless `force` is set, so a store-driven sync never clobbers
+   * a half-typed value. The commit path forces the write: the user just
+   * finished typing, and the field must show what was actually stored.
+   */
+  function syncValuesFromShape(shape: Shape, force = false): void {
     const setVal = (id: string, value: number): void => {
       const el = inputs.get(id);
       if (!el) return;
@@ -171,7 +177,7 @@ export function buildCoordInputs(options: CoordInputsOptions): CoordInputsHandle
       // input — overwriting a focused, partially-typed value is the
       // most surprising thing an a11y helper can do. The store-driven
       // sync still catches up after blur via the next `update`.
-      if (document.activeElement === el) return;
+      if (!force && document.activeElement === el) return;
       if (el.value !== next) el.value = next;
     };
 
@@ -213,14 +219,23 @@ export function buildCoordInputs(options: CoordInputsOptions): CoordInputsHandle
     }
   }
 
+  /**
+   * Commit whatever the fields hold. Called on `change`.
+   * Unparseable input (NaN from `valueAsNumber`) leaves the shape alone
+   * and restores the fields from it. A clamped value is written back
+   * the same way, so the field shows what the shape stores.
+   */
   function onAnyInputChange(): void {
     if (!activeShape || !activeKind) return;
     const edit = readCurrentEdit(activeShape);
-    if (!edit) return;
-    const updated = applyCoordEdit(activeShape, edit);
-    if (updated === activeShape) return;
-    activeShape = updated;
-    options.onShapeChanged(updated);
+    if (edit) {
+      const updated = applyCoordEdit(activeShape, edit);
+      if (updated !== activeShape) {
+        activeShape = updated;
+        options.onShapeChanged(updated);
+      }
+    }
+    syncValuesFromShape(activeShape, true);
   }
 
   function readCurrentEdit(shape: Shape): ShapeCoordEdit | null {

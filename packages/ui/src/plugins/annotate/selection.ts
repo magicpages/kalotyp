@@ -20,8 +20,6 @@ import {
   type AnnotateState,
   type ArrowShape,
   boundingBoxOf,
-  EMOJI_MAX_SIZE,
-  EMOJI_MIN_SIZE,
   type EmojiShape,
   normalizeAngle,
   type Rect,
@@ -29,7 +27,6 @@ import {
   replaceShape,
   type SelectionHandle,
   type Shape,
-  STICKER_MIN_SIZE,
   type StickerShape,
   selectionHandlePositions,
   type Viewport,
@@ -37,9 +34,14 @@ import {
 import type { DragHandlers } from './pointer-drag.js';
 import { attachPointerDrag } from './pointer-drag.js';
 import type { ToolGestureContext } from './tools.js';
+import {
+  resizeEmojiFromCorner,
+  resizeStickerFromCorner,
+  rotatedCornerPositions,
+} from './uniform-resize.js';
 
-/** Corner handles shown for emoji and stickers (they resize uniformly — no edges). */
-const UNIFORM_CORNER_HANDLES: ReadonlyArray<SelectionHandle> = ['tl', 'tr', 'bl', 'br'];
+/** Corner handles shown for emoji and stickers (they resize uniformly, no edges). */
+const UNIFORM_CORNER_HANDLES: ReadonlyArray<'tl' | 'tr' | 'bl' | 'br'> = ['tl', 'tr', 'bl', 'br'];
 /** Distance (display px) the rotate handle sits beyond the box's top edge. */
 const ROTATE_HANDLE_OFFSET = 24;
 
@@ -140,9 +142,10 @@ export function buildSelectionLayer(options: SelectionLayerOptions): SelectionLa
     }
     if (shape.kind === 'emoji' || shape.kind === 'sticker') {
       // Emoji and stickers scale uniformly, so only the four corner handles show.
+      // The artwork rotates about the box centre, so the handles do too.
       hideAll(handleEls);
       const box = boundingBoxOf(shape);
-      const positions = selectionHandlePositions(box);
+      const positions = rotatedCornerPositions(box, shape.rotation);
       for (const direction of UNIFORM_CORNER_HANDLES) {
         const handle = handleEls.get(direction);
         if (handle) positionHandle(handle, imageToDisplay(positions[direction], viewport));
@@ -315,30 +318,8 @@ export function applyHandleDrag(
       // control). The selection layer hides text handles, so this is
       // unreachable; return unchanged for exhaustiveness.
       return shape;
-    case 'emoji': {
-      // Uniform square resize: the corner opposite the dragged handle stays
-      // anchored, and the box edge follows the larger pointer-axis delta so it
-      // never distorts. Only corners are shown; edge handles no-op.
-      const corner =
-        direction === 'tl' || direction === 'tr' || direction === 'bl' || direction === 'br';
-      if (!corner) return shape;
-      const { x, y, size } = shape;
-      const right = x + size;
-      const bottom = y + size;
-      const anchorRight = direction === 'tl' || direction === 'bl';
-      const anchorBottom = direction === 'tl' || direction === 'tr';
-      const dx = anchorRight ? right - image.x : image.x - x;
-      const dy = anchorBottom ? bottom - image.y : image.y - y;
-      // Clamp to [MIN, MAX]: the upper bound keeps the OS-font glyph within its
-      // native bitmap strike so it stays crisp rather than upscaled (see #31).
-      const nextSize = Math.min(
-        EMOJI_MAX_SIZE,
-        Math.max(EMOJI_MIN_SIZE, Math.round(Math.max(dx, dy))),
-      );
-      const nextX = anchorRight ? right - nextSize : x;
-      const nextY = anchorBottom ? bottom - nextSize : y;
-      return { ...shape, x: nextX, y: nextY, size: nextSize };
-    }
+    case 'emoji':
+      return resizeEmojiFromCorner(shape, direction, image);
     case 'sticker':
       return resizeStickerFromCorner(shape, direction, image);
     case 'freehand':
@@ -359,38 +340,6 @@ export function applyHandleDrag(
       return { ...shape, points };
     }
   }
-}
-
-/**
- * Aspect-locked corner resize: the opposite corner stays anchored and the box
- * scales by whichever pointer axis moved further, so the artwork never
- * distorts. Edge handles are hidden for stickers and no-op here.
- */
-function resizeStickerFromCorner(
-  shape: StickerShape,
-  direction: SelectionHandle,
-  image: { x: number; y: number },
-): StickerShape {
-  const corner =
-    direction === 'tl' || direction === 'tr' || direction === 'bl' || direction === 'br';
-  if (!corner) return shape;
-  const right = shape.x + shape.width;
-  const bottom = shape.y + shape.height;
-  const anchorRight = direction === 'tl' || direction === 'bl';
-  const anchorBottom = direction === 'tl' || direction === 'tr';
-  const dx = anchorRight ? right - image.x : image.x - shape.x;
-  const dy = anchorBottom ? bottom - image.y : image.y - shape.y;
-  const minScale = STICKER_MIN_SIZE / Math.min(shape.width, shape.height);
-  const scale = Math.max(minScale, dx / shape.width, dy / shape.height);
-  const width = Math.round(shape.width * scale);
-  const height = Math.round(shape.height * scale);
-  return {
-    ...shape,
-    x: anchorRight ? right - width : shape.x,
-    y: anchorBottom ? bottom - height : shape.y,
-    width,
-    height,
-  };
 }
 
 function handleLabel(direction: SelectionHandle): string {

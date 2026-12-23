@@ -16,7 +16,7 @@ Nine tools, matching Ghost admin's look and feel:
 - **Rotate** & **Flip** — straighten or mirror the image.
 - **Filter** & **Finetune** — one-click looks plus brightness/contrast/saturation/sharpen adjustments.
 - **Annotate** — text (web fonts, bold/italic, alignment), rectangles, ellipses, arrows, freehand and highlighter.
-- **Sticker** — the EU AI-content labels ("AI", "AI generated", "AI modified") in four colourways, emoji from a searchable picker, and your own logos or images, saved per site in the browser. Stickers move, resize and rotate.
+- **Sticker** — the EU AI-content labels ("AI", "AI generated", "AI modified") in four colourways, emoji from a searchable picker, and your own logos or images, saved in the browser. Stickers move, resize and rotate. The browser keys your uploads by where the edited image is served from (its origin plus the Ghost root), so images on another host, such as a CDN, get a separate library even on the same site.
 - **Redact** — black-box or blur over sensitive areas.
 - **Resize** & **Frame** — set output dimensions or add a coloured border.
 

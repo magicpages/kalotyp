@@ -134,7 +134,9 @@ Ghost's list but never invoked on images, so it isn't implemented):
   selection, drag, nudge, mirror/rotate-with-canvas.
 - **Sticker** — stickers on the annotate store: the EU AI-content labels
   (4 colourways), emoji from a searchable picker (OS emoji font, `emoji`
-  shapes), and per-site custom uploads stored in LocalStorage.
+  shapes), and custom uploads stored in LocalStorage, scoped like the
+  preferences by the edited image's origin + Ghost content-root (images on a
+  different host get a separate library).
 - **Redact** — pixelate / blur / solid-fill regions.
 - **Frame** — preset borders plus colour control.
 

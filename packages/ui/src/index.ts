@@ -7,6 +7,7 @@ import './styles/filter.css';
 import './styles/redact.css';
 import './styles/frame.css';
 import './styles/sticker.css';
+import './styles/sticker-emoji-picker.css';
 import './styles/output.css';
 import './styles/preferences.css';
 import './styles/cheatsheet.css';

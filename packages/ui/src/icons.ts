@@ -97,6 +97,9 @@ export type IconName =
   | 'search'
   | 'upload';
 
+// Every `as IconNode` below narrows Lucide's node type: its attribute values
+// are typed `string | number | undefined`, but Lucide's icon data never holds
+// an undefined attribute, so `iconHtml` never writes `attr="undefined"`.
 function resolve(name: IconName): IconNode {
   switch (name) {
     case 'select':

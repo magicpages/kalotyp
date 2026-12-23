@@ -665,6 +665,59 @@ describe('openDefaultEditor (Ghost contract)', () => {
     expect(stickerStore.get().shapes).toEqual([]);
   });
 
+  it('commits a slow bake once when the user clicks two tabs while it runs', async () => {
+    let stickerStore: Store<AnnotateState> | undefined;
+    let releaseBake: () => void = () => {};
+    let bakes = 0;
+    const base = makeStubDeps().createAnnotatePlugin({ panelHost: document.body });
+    const slowSticker: UtilityPlugin<AnnotateState> = {
+      ...base,
+      id: 'sticker',
+      mount: (_host, _ctx, store) => {
+        stickerStore = store;
+        return { destroy: () => {} };
+      },
+      bake: (_state, source: SourceImage) => {
+        bakes += 1;
+        return new Promise((resolve) => {
+          releaseBake = () => resolve(source);
+        });
+      },
+    };
+    openDefaultEditor(
+      { src: sourceFile, util: 'sticker' },
+      makeStubDeps({ createStickerPlugin: () => slowSticker }),
+    );
+    await vi.waitFor(() => expect(stickerStore).toBeDefined());
+    stickerStore?.update((current) => ({
+      ...current,
+      shapes: [
+        {
+          id: 's_1',
+          kind: 'sticker',
+          x: 10,
+          y: 10,
+          width: 100,
+          height: 20,
+          src: 'data:image/png;base64,',
+          label: 'AI generated',
+          rotation: 0,
+        },
+      ],
+    }));
+
+    const navButton = (id: string) =>
+      document.querySelector<HTMLButtonElement>(
+        `.kalotyp-util-nav-button[data-utility-id="${id}"]`,
+      );
+    navButton('annotate')?.click();
+    navButton('crop')?.click();
+    releaseBake();
+
+    await vi.waitFor(() => expect(navButton('crop')?.getAttribute('aria-selected')).toBe('true'));
+    expect(bakes).toBe(1);
+  });
+
   it('honours `util` to set the initial active utility', async () => {
     openDefaultEditor({ src: sourceFile, util: 'rotate' }, makeStubDeps());
     await vi.waitFor(() => {

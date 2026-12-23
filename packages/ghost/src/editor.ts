@@ -244,7 +244,7 @@ export function openDefaultEditor(
     NAV_ORDER,
     initialActiveId,
     (id) => {
-      void switchActive(id);
+      runExclusive(() => switchActive(id));
     },
     { panelId: shell.utilMain.id },
   );
@@ -252,8 +252,8 @@ export function openDefaultEditor(
   shell.navTools.appendChild(nav.container);
 
   const historyControls = buildHistoryControls({
-    onUndo: () => doUndo(),
-    onRedo: () => doRedo(),
+    onUndo: () => runExclusive(doUndo),
+    onRedo: () => runExclusive(doRedo),
   });
   historyControls.undoButton.disabled = true;
   historyControls.redoButton.disabled = true;
@@ -313,8 +313,8 @@ export function openDefaultEditor(
   });
 
   const removeKeyboard = installKeyboardShortcuts({
-    onUndo: () => doUndo(),
-    onRedo: () => doRedo(),
+    onUndo: () => runExclusive(doUndo),
+    onRedo: () => runExclusive(doRedo),
     onEscape: () => requestClose(),
     onCheatsheet: () => toggleCheatsheet(),
   });
@@ -335,6 +335,26 @@ export function openDefaultEditor(
     if (!consent) return false;
     cleanup();
     return true;
+  }
+
+  // Tab switches and undo/redo run one at a time. Leaving a tab can await a
+  // slow bake (sticker images decode first); a second click in that window
+  // would otherwise commit the same state and working image twice. A queued
+  // task rechecks the active tab itself (`switchActive` returns early).
+  let pendingTask: Promise<void> | undefined;
+  function runExclusive(task: () => Promise<void>): void {
+    const run = (): Promise<void> =>
+      task().catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : 'Unknown error';
+        shell.announce(`Couldn't apply the change. ${message}`);
+      });
+    // Run straight away when idle so a tab switch with nothing to bake still
+    // completes in the click's own task.
+    const next = pendingTask ? pendingTask.then(run) : run();
+    pendingTask = next;
+    void next.finally(() => {
+      if (pendingTask === next) pendingTask = undefined;
+    });
   }
 
   async function switchActive(id: UtilityId): Promise<void> {
@@ -388,18 +408,18 @@ export function openDefaultEditor(
     historyControls.redoButton.disabled = !session.history?.canRedo();
   }
 
-  function doUndo(): void {
+  async function doUndo(): Promise<void> {
     if (!session.history) return;
     const result = session.history.undo(captureSnapshot(session));
     if (!result) return;
-    void applyHistoryResult(result);
+    await applyHistoryResult(result);
   }
 
-  function doRedo(): void {
+  async function doRedo(): Promise<void> {
     if (!session.history) return;
     const result = session.history.redo(captureSnapshot(session));
     if (!result) return;
-    void applyHistoryResult(result);
+    await applyHistoryResult(result);
   }
 
   async function applyHistoryResult(result: UndoResult): Promise<void> {

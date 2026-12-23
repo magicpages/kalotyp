@@ -1,14 +1,24 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as bakeCanvas from '../canvas/bake-canvas.js';
 import type { OutputState } from '../output/state.js';
 import type { SourceImage } from '../plugins/utility.js';
-import { deriveOutputName, resolveOutputMime } from './encode.js';
+import { canEncodeMime, deriveOutputName, encodeSourceImage, resolveOutputMime } from './encode.js';
+import * as webCodecs from './webp/webcodecs-webp.js';
 
-function stubSupport(support: Record<string, boolean>): void {
-  vi.spyOn(bakeCanvas, 'canEncodeMime').mockImplementation((mime: string) =>
-    Promise.resolve(support[mime] ?? false),
+const VP8_MAX_DIMENSION = 16383;
+
+function stubSupport(canvas: Record<string, boolean>, webCodecsWebP = false): void {
+  vi.spyOn(bakeCanvas, 'canvasCanEncodeMime').mockImplementation((mime: string) =>
+    Promise.resolve(canvas[mime] ?? false),
+  );
+  vi.spyOn(webCodecs, 'webCodecsCanEncodeWebP').mockImplementation((width = 1, height = 1) =>
+    Promise.resolve(webCodecsWebP && width <= VP8_MAX_DIMENSION && height <= VP8_MAX_DIMENSION),
   );
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 const FAKE_SOURCE: Pick<SourceImage, 'mimeType' | 'width' | 'height'> = {
   mimeType: 'image/jpeg',
@@ -75,6 +85,103 @@ describe('resolveOutputMime', () => {
     const state: OutputState = { mimeChoice: 'auto', quality: 0.8, stripMetadata: true };
     const avifSource = { ...FAKE_SOURCE, mimeType: 'image/avif' };
     expect(await resolveOutputMime(state, avifSource as SourceImage)).toBe('image/png');
+  });
+
+  it('auto keeps a WebP source when only WebCodecs can encode WebP (Safari)', async () => {
+    stubSupport({ 'image/jpeg': true, 'image/png': true }, true);
+    const state: OutputState = { mimeChoice: 'auto', quality: 0.8, stripMetadata: true };
+    const webpSource = { ...FAKE_SOURCE, mimeType: 'image/webp' };
+    expect(await resolveOutputMime(state, webpSource as SourceImage)).toBe('image/webp');
+  });
+
+  it('resolves to PNG when the image is too large for WebCodecs WebP', async () => {
+    stubSupport({ 'image/jpeg': true, 'image/png': true }, true);
+    const state: OutputState = { mimeChoice: 'image/webp', quality: 0.8, stripMetadata: true };
+    const hugeSource = { ...FAKE_SOURCE, width: VP8_MAX_DIMENSION + 1 };
+    expect(await resolveOutputMime(state, hugeSource as SourceImage)).toBe('image/png');
+  });
+});
+
+describe('canEncodeMime', () => {
+  it('reports WebP when only WebCodecs can encode it', async () => {
+    stubSupport({ 'image/png': true }, true);
+    expect(await canEncodeMime('image/webp')).toBe(true);
+  });
+
+  it('does not report AVIF through WebCodecs', async () => {
+    stubSupport({ 'image/png': true }, true);
+    expect(await canEncodeMime('image/avif')).toBe(false);
+  });
+});
+
+describe('encodeSourceImage', () => {
+  const webpState: OutputState = { mimeChoice: 'image/webp', quality: 0.7, stripMetadata: true };
+
+  function stubCanvas() {
+    // jsdom has no canvas; the encoders under test only need `drawImage`.
+    const fakeBake = {
+      kind: 'offscreen',
+      canvas: { getContext: () => ({ drawImage: () => undefined }) },
+    } as unknown as bakeCanvas.BakeCanvas;
+    vi.spyOn(bakeCanvas, 'createBakeCanvas').mockReturnValue(fakeBake);
+    const canvasEncode = vi
+      .spyOn(bakeCanvas, 'bakeCanvasToBlob')
+      .mockImplementation((_bake, mime) => Promise.resolve(new Blob(['canvas'], { type: mime })));
+    const webCodecsEncode = vi
+      .spyOn(webCodecs, 'encodeWebPWithWebCodecs')
+      .mockResolvedValue(new Blob(['vp8'], { type: 'image/webp' }));
+    return { canvasEncode, webCodecsEncode };
+  }
+
+  function sourceOf(width: number, height: number): SourceImage {
+    // The stubbed bake canvas never reads the bitmap.
+    return { ...FAKE_SOURCE, width, height, bitmap: {} } as unknown as SourceImage;
+  }
+
+  it('encodes WebP through WebCodecs when the canvas cannot', async () => {
+    stubSupport({ 'image/png': true }, true);
+    const { canvasEncode, webCodecsEncode } = stubCanvas();
+    const file = await encodeSourceImage(sourceOf(800, 600), {
+      sourceName: 'photo.jpg',
+      output: webpState,
+    });
+    expect(file.name).toBe('photo.webp');
+    expect(file.type).toBe('image/webp');
+    expect(webCodecsEncode).toHaveBeenCalledWith(expect.anything(), 0.7);
+    expect(canvasEncode).not.toHaveBeenCalled();
+  });
+
+  it('saves a PNG when the image is too large for the VP8 encoder', async () => {
+    stubSupport({ 'image/png': true }, true);
+    const { canvasEncode, webCodecsEncode } = stubCanvas();
+    const file = await encodeSourceImage(sourceOf(VP8_MAX_DIMENSION + 1, 600), {
+      sourceName: 'photo.jpg',
+      output: webpState,
+    });
+    expect(file.name).toBe('photo.png');
+    expect(canvasEncode).toHaveBeenCalledWith(expect.anything(), 'image/png', 0.7);
+    expect(webCodecsEncode).not.toHaveBeenCalled();
+  });
+
+  it('keeps the canvas encoder when it can write WebP itself', async () => {
+    stubSupport({ 'image/png': true, 'image/webp': true }, true);
+    const { canvasEncode, webCodecsEncode } = stubCanvas();
+    await encodeSourceImage(sourceOf(800, 600), { output: webpState });
+    expect(canvasEncode).toHaveBeenCalledWith(expect.anything(), 'image/webp', 0.7);
+    expect(webCodecsEncode).not.toHaveBeenCalled();
+  });
+
+  it('saves a PNG when the WebCodecs encoder fails mid-encode', async () => {
+    stubSupport({ 'image/png': true }, true);
+    const { canvasEncode, webCodecsEncode } = stubCanvas();
+    webCodecsEncode.mockRejectedValue(new DOMException('Encoder failure', 'EncodingError'));
+    const file = await encodeSourceImage(sourceOf(800, 600), {
+      sourceName: 'photo.jpg',
+      output: webpState,
+    });
+    expect(file.name).toBe('photo.png');
+    expect(file.type).toBe('image/png');
+    expect(canvasEncode).toHaveBeenCalledWith(expect.anything(), 'image/png', 0.7);
   });
 });
 

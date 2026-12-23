@@ -8,7 +8,7 @@
 export {
   type BakeCanvas,
   bakeCanvasToBlob,
-  canEncodeMime,
+  canvasCanEncodeMime,
   createBakeCanvas,
   getBakeContext2D,
 } from './canvas/bake-canvas.js';
@@ -65,6 +65,7 @@ export {
   setStripMetadata,
 } from './output/state.js';
 export {
+  canEncodeMime,
   deriveOutputName,
   type EncodeOptions,
   encodeSourceImage,

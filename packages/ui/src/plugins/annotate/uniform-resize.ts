@@ -139,8 +139,9 @@ export function resizeStickerFromCorner(
   const projected = (drag.local.x * diagX + drag.local.y * diagY) / (diagX * diagX + diagY * diagY);
   const minScale = STICKER_MIN_SIZE / Math.min(shape.width, shape.height);
   const scale = Math.max(minScale, projected);
-  const width = Math.round(shape.width * scale);
-  const height = Math.round(shape.height * scale);
+  // Unrounded on purpose: rounding each step would drift the aspect ratio.
+  const width = shape.width * scale;
+  const height = shape.height * scale;
   const origin = anchoredOrigin(drag, width, height, shape.rotation);
   return { ...shape, x: origin.x, y: origin.y, width, height };
 }

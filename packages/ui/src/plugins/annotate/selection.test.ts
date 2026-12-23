@@ -116,15 +116,29 @@ describe('applyHandleDrag: stickers resize from the corners without distorting',
   };
 
   it('drags br: top-left stays put, scale follows the projection onto the diagonal', () => {
-    // v = (300, 60), diagonal (200, 50): 63000 / 42500 ≈ 1.482 → 296 × 74.
+    // v = (300, 60), diagonal (200, 50): 63000 / 42500 ≈ 1.482 → 296.5 × 74.1.
     const next = applyHandleDrag(sticker, 'br', { x: 400, y: 160 }) as StickerShape;
-    expect(next).toMatchObject({ x: 100, y: 100, width: 296, height: 74 });
+    expect(next).toMatchObject({ x: 100, y: 100 });
+    expect(next.width).toBeCloseTo((200 * 63000) / 42500);
+    expect(next.width / next.height).toBeCloseTo(4, 9);
   });
 
   it('drags tl: bottom-right stays put', () => {
-    // right=300, bottom=150; v = (-100, -40), diagonal (-200, -50): 22000 / 42500 ≈ 0.518 → 104 × 26.
+    // right=300, bottom=150; v = (-100, -40), diagonal (-200, -50): 22000 / 42500 ≈ 0.518.
     const next = applyHandleDrag(sticker, 'tl', { x: 200, y: 110 }) as StickerShape;
-    expect(next).toMatchObject({ x: 196, y: 124, width: 104, height: 26 });
+    expect(next.width).toBeCloseTo((200 * 22000) / 42500);
+    expect(next.width / next.height).toBeCloseTo(4, 9);
+    expect(next.x + next.width).toBeCloseTo(300);
+    expect(next.y + next.height).toBeCloseTo(150);
+  });
+
+  it('keeps the exact ratio across many small drags', () => {
+    let shape = sticker;
+    for (let i = 0; i < 50; i++) {
+      const pointer = { x: shape.x + shape.width + (i % 2 ? 7 : -5), y: shape.y + shape.height };
+      shape = applyHandleDrag(shape, 'br', pointer) as StickerShape;
+    }
+    expect(shape.width / shape.height).toBeCloseTo(4, 9);
   });
 
   it('floors the shorter side at STICKER_MIN_SIZE, keeping the ratio', () => {
@@ -256,7 +270,7 @@ describe('sticker corner drag on a wide label tracks the pointer', () => {
   it('does not overshoot when the pointer moves a little vertically', () => {
     // Anchor (100,100) + (420, 90): projection onto the (400, 80) diagonal is ~1.053.
     const next = applyHandleDrag(label, 'br', { x: 520, y: 190 }) as StickerShape;
-    expect(next.width).toBe(421);
+    expect(next.width).toBeCloseTo(421.15, 1);
     expect(next.width).toBeLessThan(500);
     expect(next.width / next.height).toBeCloseTo(5, 1);
     expect(next).toMatchObject({ x: 100, y: 100 });

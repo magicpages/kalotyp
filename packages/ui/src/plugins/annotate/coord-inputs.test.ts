@@ -275,4 +275,28 @@ describe('applyCoordEdit', () => {
     });
     expect(regrown).toMatchObject({ width: 400, height: 100 });
   });
+
+  it('keeps a sticker ratio across width edits that do not divide evenly', () => {
+    const wide: StickerShape = {
+      id: 's',
+      kind: 'sticker',
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 100,
+      src: 'data:image/svg+xml,',
+      label: 'AI generated',
+      rotation: 0,
+    };
+    const edit = (shape: StickerShape, width: number): StickerShape => {
+      const next = applyCoordEdit(shape, { kind: 'sticker', x: 0, y: 0, width, rotation: 0 });
+      if (next.kind !== 'sticker') throw new Error('expected a sticker');
+      return next;
+    };
+    const narrow = edit(wide, 34);
+    expect(narrow.height).toBeCloseTo(8.5);
+    const back = edit(narrow, 400);
+    expect(back.width).toBe(400);
+    expect(back.height).toBeCloseTo(100);
+  });
 });

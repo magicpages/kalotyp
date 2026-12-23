@@ -33,20 +33,20 @@ describe('createCenteredSticker', () => {
       id: 's_1',
     });
     expect(shape.width).toBe(270);
-    expect(shape.height).toBe(Math.round((269 * 270) / 1387));
+    expect(shape.height).toBeCloseTo((269 * 270) / 1387);
     expect(shape.x).toBe(Math.round((1600 - shape.width) / 2));
     expect(shape.y).toBe(Math.round((900 - shape.height) / 2));
     expect(shape).toMatchObject({ id: 's_1', kind: 'sticker', rotation: 0, label: 'AI generated' });
   });
 
-  it('never goes below 48 px on the long side or STICKER_MIN_SIZE on the short side', () => {
+  it('grows a thin asset so its short side reaches STICKER_MIN_SIZE, keeping the ratio', () => {
     const banner = { ...PILL, width: 1000, height: 100 };
     const shape = createCenteredSticker(banner, {
       imageSize: { width: 60, height: 40 },
       id: 's_1',
     });
-    expect(shape.width).toBe(48);
-    expect(shape.height).toBe(STICKER_MIN_SIZE);
+    expect(shape.height).toBeCloseTo(STICKER_MIN_SIZE);
+    expect(shape.width).toBeCloseTo(10 * STICKER_MIN_SIZE);
   });
 });
 

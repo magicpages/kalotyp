@@ -244,7 +244,10 @@ export interface StickerAsset {
 
 /**
  * Place `asset` centred on the image, sized so its longer side is 30% of the
- * image's shorter edge (never below 48 px). Keeps the asset's aspect ratio.
+ * image's shorter edge (never below 48 px) and its shorter side is at least
+ * `STICKER_MIN_SIZE`. Width and height keep the asset's exact ratio and stay
+ * unrounded: every later resize scales from them, so rounding here would skew
+ * the artwork a little more with each edit.
  */
 export function createCenteredSticker(
   asset: StickerAsset,
@@ -255,9 +258,14 @@ export function createCenteredSticker(
 ): StickerShape {
   const { imageSize, id } = ctx;
   const target = Math.max(48, Math.round(Math.min(imageSize.width, imageSize.height) * 0.3));
-  const scale = target / Math.max(asset.width, asset.height, 1);
-  const width = Math.max(STICKER_MIN_SIZE, Math.round(asset.width * scale));
-  const height = Math.max(STICKER_MIN_SIZE, Math.round(asset.height * scale));
+  const assetWidth = Math.max(asset.width, 1);
+  const assetHeight = Math.max(asset.height, 1);
+  const scale = Math.max(
+    target / Math.max(assetWidth, assetHeight),
+    STICKER_MIN_SIZE / Math.min(assetWidth, assetHeight),
+  );
+  const width = assetWidth * scale;
+  const height = assetHeight * scale;
   return {
     id,
     kind: 'sticker',

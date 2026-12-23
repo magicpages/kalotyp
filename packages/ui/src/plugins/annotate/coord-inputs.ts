@@ -407,13 +407,15 @@ export function applyCoordEdit(shape: Shape, edit: ShapeCoordEdit): Shape {
     case 'sticker': {
       if (edit.kind !== 'sticker') return shape;
       // Clamp the width so the derived height can't fall below the minimum:
-      // clamping the height alone would change the aspect ratio for good.
-      const minWidth = Math.max(
-        STICKER_MIN_SIZE,
-        Math.ceil((STICKER_MIN_SIZE * shape.width) / shape.height),
-      );
-      const width = Math.max(minWidth, edit.width);
-      const height = Math.round((width * shape.height) / shape.width);
+      // clamping the height alone would change the aspect ratio for good. The
+      // height stays unrounded so the ratio survives any number of edits; the
+      // fields display rounded values.
+      const minWidth = Math.max(STICKER_MIN_SIZE, (STICKER_MIN_SIZE * shape.width) / shape.height);
+      // The field shows the rounded width; an edit to another field re-reads it,
+      // which must not nudge the stored width.
+      const typed = edit.width === Math.round(shape.width) ? shape.width : edit.width;
+      const width = Math.max(minWidth, typed);
+      const height = (width * shape.height) / shape.width;
       const next: StickerShape = {
         ...shape,
         x: edit.x,

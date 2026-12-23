@@ -8,6 +8,7 @@
 export {
   type BakeCanvas,
   bakeCanvasToBlob,
+  canvasCanEncodeMime,
   createBakeCanvas,
   getBakeContext2D,
 } from './canvas/bake-canvas.js';

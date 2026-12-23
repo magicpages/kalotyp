@@ -93,6 +93,13 @@ describe('resolveOutputMime', () => {
     const webpSource = { ...FAKE_SOURCE, mimeType: 'image/webp' };
     expect(await resolveOutputMime(state, webpSource as SourceImage)).toBe('image/webp');
   });
+
+  it('resolves to PNG when the image is too large for WebCodecs WebP', async () => {
+    stubSupport({ 'image/jpeg': true, 'image/png': true }, true);
+    const state: OutputState = { mimeChoice: 'image/webp', quality: 0.8, stripMetadata: true };
+    const hugeSource = { ...FAKE_SOURCE, width: VP8_MAX_DIMENSION + 1 };
+    expect(await resolveOutputMime(state, hugeSource as SourceImage)).toBe('image/png');
+  });
 });
 
 describe('canEncodeMime', () => {
@@ -162,6 +169,19 @@ describe('encodeSourceImage', () => {
     await encodeSourceImage(sourceOf(800, 600), { output: webpState });
     expect(canvasEncode).toHaveBeenCalledWith(expect.anything(), 'image/webp', 0.7);
     expect(webCodecsEncode).not.toHaveBeenCalled();
+  });
+
+  it('saves a PNG when the WebCodecs encoder fails mid-encode', async () => {
+    stubSupport({ 'image/png': true }, true);
+    const { canvasEncode, webCodecsEncode } = stubCanvas();
+    webCodecsEncode.mockRejectedValue(new DOMException('Encoder failure', 'EncodingError'));
+    const file = await encodeSourceImage(sourceOf(800, 600), {
+      sourceName: 'photo.jpg',
+      output: webpState,
+    });
+    expect(file.name).toBe('photo.png');
+    expect(file.type).toBe('image/png');
+    expect(canvasEncode).toHaveBeenCalledWith(expect.anything(), 'image/png', 0.7);
   });
 });
 

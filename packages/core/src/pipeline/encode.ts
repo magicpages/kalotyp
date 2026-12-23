@@ -1,9 +1,11 @@
-import { bakeCanvasToBlob, canEncodeMime, createBakeCanvas } from '../canvas/bake-canvas.js';
+import { bakeCanvasToBlob, canvasCanEncodeMime, createBakeCanvas } from '../canvas/bake-canvas.js';
 import { clampQuality, DEFAULT_OUTPUT_STATE, type OutputState } from '../output/state.js';
 import type { SourceImage } from '../plugins/utility.js';
 import { copyJpegExif } from './exif.js';
+import { encodeWebPWithWebCodecs, webCodecsCanEncodeWebP } from './webp/webcodecs-webp.js';
 
 const FALLBACK_MIME = 'image/png';
+const WEBP = 'image/webp';
 
 // Source formats Kalotyp can re-encode one-to-one. `'auto'` keeps the source's
 // own format so an edit never silently changes an image's type: Ghost serves
@@ -44,6 +46,15 @@ export interface EncodeOptions {
 }
 
 /**
+ * Whether Kalotyp can produce `mimeType` in this browser: through the canvas
+ * encoder, or for WebP through WebCodecs when the canvas can't (Safari).
+ */
+export async function canEncodeMime(mimeType: string): Promise<boolean> {
+  if (await canvasCanEncodeMime(mimeType)) return true;
+  return mimeType === WEBP && webCodecsCanEncodeWebP();
+}
+
+/**
  * Resolve the concrete output mime from `OutputState` against runtime support.
  * Explicit choices fall back to WebP then PNG. `'auto'` preserves the source
  * format when the runtime can encode it (JPEG stays JPEG — never silently
@@ -54,7 +65,7 @@ export interface EncodeOptions {
 export async function resolveOutputMime(state: OutputState, source: SourceImage): Promise<string> {
   if (state.mimeChoice !== 'auto') {
     if (await canEncodeMime(state.mimeChoice)) return state.mimeChoice;
-    if (await canEncodeMime('image/webp')) return 'image/webp';
+    if (await canEncodeMime(WEBP)) return WEBP;
     return FALLBACK_MIME;
   }
   const sourceFormat = SOURCE_FORMAT_BY_MIME[source.mimeType];
@@ -83,7 +94,14 @@ export async function encodeSourceImage(
   options: EncodeOptions = {},
 ): Promise<File> {
   const outputState = options.output ?? DEFAULT_OUTPUT_STATE;
-  const mimeType = await resolveOutputMime(outputState, source);
+  let mimeType = await resolveOutputMime(outputState, source);
+  let viaWebCodecs = mimeType === WEBP && !(await canvasCanEncodeMime(WEBP));
+  // Video encoders cap the frame size (VP8 stops at 16383 px), which the
+  // size-free probe behind `resolveOutputMime` can't see.
+  if (viaWebCodecs && !(await webCodecsCanEncodeWebP(source.width, source.height))) {
+    mimeType = FALLBACK_MIME;
+    viaWebCodecs = false;
+  }
   const quality = clampQuality(outputState.quality);
   const name = deriveOutputName(options.sourceName, mimeType);
   const bake = createBakeCanvas(source.width, source.height);
@@ -96,7 +114,9 @@ export async function encodeSourceImage(
     if (!ctx) throw new Error('2D canvas context is not available');
     ctx.drawImage(source.bitmap, 0, 0);
   }
-  const baseBlob = await bakeCanvasToBlob(bake, mimeType, quality);
+  const baseBlob = viaWebCodecs
+    ? await encodeWebPWithWebCodecs(bake, quality)
+    : await bakeCanvasToBlob(bake, mimeType, quality);
   // EXIF can only be re-attached on JPEG → JPEG; canvas re-encoding strips
   // unconditionally, so this is the only place metadata can survive.
   const shouldPreserveMetadata =

@@ -66,10 +66,14 @@ function canUseOffscreenForBlobs(): boolean {
   return typeof OffscreenCanvas.prototype.convertToBlob === 'function';
 }
 
-/** Probe whether the runtime canvas can encode `mimeType` to a non-empty blob. Cached per-mime. */
+/**
+ * Probe whether the canvas itself can encode `mimeType` to a non-empty blob.
+ * Cached per-mime. Use `canEncodeMime` from the encode pipeline to ask
+ * whether Kalotyp can produce a format at all.
+ */
 const mimeSupportCache = new Map<string, Promise<boolean>>();
 
-export function canEncodeMime(mimeType: string): Promise<boolean> {
+export function canvasCanEncodeMime(mimeType: string): Promise<boolean> {
   const cached = mimeSupportCache.get(mimeType);
   if (cached) return cached;
   const probe = (async () => {

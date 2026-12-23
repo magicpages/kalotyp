@@ -51,6 +51,7 @@ kalotyp/
 │   │       ├── history/      # snapshot-based undo/redo
 │   │       ├── output/       # output state (mime + quality + strip-metadata)
 │   │       ├── pipeline/     # chain runner, encoder, EXIF copier
+│   │       │   └── webp/     # WebCodecs VP8 → WebP for Safari (RIFF + alpha)
 │   │       ├── plugins/      # per-tool state + bake (no DOM here)
 │   │       │   ├── crop/ rotate/ flip/ resize/ finetune/
 │   │       │   ├── filter/   # shares finetune state via presets

@@ -53,7 +53,10 @@ export async function bakeAnnotate(
 ): Promise<SourceImage> {
   if (state.shapes.length === 0) return source;
 
-  await Promise.all([awaitFontsForBake(state.shapes), awaitStickerImages(state.shapes)]);
+  const [, stickerImages] = await Promise.all([
+    awaitFontsForBake(state.shapes),
+    awaitStickerImages(state.shapes),
+  ]);
 
   const bake = createBakeCanvas(source.width, source.height);
   const ctx = getBakeContext2D(bake);
@@ -63,7 +66,7 @@ export async function bakeAnnotate(
   ctx.drawImage(source.bitmap, 0, 0, source.width, source.height);
 
   for (const shape of state.shapes) {
-    paintShape(ctx, shape);
+    paintShape(ctx, shape, stickerImages);
   }
 
   return {
@@ -74,10 +77,15 @@ export async function bakeAnnotate(
   };
 }
 
-/** Paint one shape; caller positions the context for image-space coordinates. Shared by preview and bake. */
+/**
+ * Paint one shape; caller positions the context for image-space coordinates.
+ * Shared by preview and bake. The bake passes the sticker images it awaited;
+ * the preview omits them and draws whatever the cache has ready.
+ */
 export function paintShape(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   shape: Shape,
+  stickerImages?: ReadonlyMap<string, HTMLImageElement>,
 ): void {
   switch (shape.kind) {
     case 'text':
@@ -102,7 +110,7 @@ export function paintShape(
       paintEmoji(ctx, shape);
       return;
     case 'sticker':
-      paintSticker(ctx, shape);
+      paintSticker(ctx, shape, stickerImages?.get(shape.src) ?? readyStickerImage(shape.src));
       return;
     default:
       assertNever(shape);
@@ -111,27 +119,36 @@ export function paintShape(
 
 /**
  * Decode every sticker image the bake will draw. A failed decode is retried
- * once (the first attempt may be a preview decode that timed out); a sticker
- * that still fails is skipped at paint, matching the preview, which can't show
- * it either.
+ * once (the first attempt may be a preview decode that timed out). If the
+ * retry fails too, the bake rejects: a saved image that silently drops a
+ * sticker (an AI disclosure label, say) is worse than a failed Save, and the
+ * shapes stay in the store so the user can try again.
  */
-async function awaitStickerImages(shapes: ReadonlyArray<Shape>): Promise<void> {
+async function awaitStickerImages(
+  shapes: ReadonlyArray<Shape>,
+): Promise<Map<string, HTMLImageElement>> {
   const sources = new Set<string>();
   for (const shape of shapes) {
     if (shape.kind === 'sticker') sources.add(shape.src);
   }
+  const images = new Map<string, HTMLImageElement>();
   await Promise.all(
-    [...sources].map(async (src) => (await loadStickerImage(src)) ?? loadStickerImage(src)),
+    [...sources].map(async (src) => {
+      const image = (await loadStickerImage(src)) ?? (await loadStickerImage(src));
+      if (!image) throw new Error("A sticker image couldn't be loaded.");
+      images.set(src, image);
+    }),
   );
+  return images;
 }
 
 function paintSticker(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   shape: StickerShape,
+  image: HTMLImageElement | null,
 ): void {
-  // Not decoded yet (preview before load) or failed to decode: draw nothing.
-  // The preview repaints on `onStickerImageReady`; the bake awaited the decode.
-  const image = readyStickerImage(shape.src);
+  // Preview only: not decoded yet, so draw nothing and repaint on
+  // `onStickerImageReady`. The bake always has the image.
   if (!image) return;
   ctx.save();
   if (shape.rotation) {

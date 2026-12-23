@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { paintShape } from './bake.js';
+import { bakeAnnotate, paintShape } from './bake.js';
 import type { StickerShape } from './state.js';
 import { loadStickerImage, onStickerImageReady, readyStickerImage } from './sticker-images.js';
 
@@ -75,6 +75,19 @@ describe('sticker image cache', () => {
     expect(listener).toHaveBeenCalledTimes(1);
     stop();
   });
+
+  it('drops the least recently used image once more than 32 are cached', async () => {
+    const sources = Array.from({ length: 33 }, (_, i) => `data:ok-lru-${i}`);
+    for (const src of sources.slice(0, 32)) await loadStickerImage(src);
+    // Using lru-0 makes lru-1 the oldest entry.
+    const kept = readyStickerImage('data:ok-lru-0');
+    await loadStickerImage('data:ok-lru-32');
+
+    expect(readyStickerImage('data:ok-lru-0')).toBe(kept);
+    expect(readyStickerImage('data:ok-lru-32')).toBeInstanceOf(FakeImage);
+    // Evicted: the lookup misses and starts a fresh decode.
+    expect(readyStickerImage('data:ok-lru-1')).toBeNull();
+  });
 });
 
 describe('paintShape for stickers', () => {
@@ -117,5 +130,13 @@ describe('paintShape for stickers', () => {
     const { ctx, draws } = recordingCtx();
     paintShape(ctx, sticker('data:hang-paint'));
     expect(draws).toEqual([]);
+  });
+
+  it('fails the bake when a sticker image still fails after the retry', async () => {
+    const source = { bitmap: document.createElement('canvas'), width: 200, height: 100 };
+    await expect(
+      bakeAnnotate({ shapes: [sticker('data:bad-bake')] }, { ...source, mimeType: 'image/png' }),
+    ).rejects.toThrow("A sticker image couldn't be loaded.");
+    expect(decodeAttempts.get('data:bad-bake')).toBe(2);
   });
 });

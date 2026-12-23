@@ -12,7 +12,7 @@ import type {
   StickerShape,
   TextShape,
 } from '@magicpages/kalotyp-core';
-import { EMOJI_MAX_SIZE } from '@magicpages/kalotyp-core';
+import { EMOJI_MAX_SIZE, STICKER_MIN_SIZE } from '@magicpages/kalotyp-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyCoordEdit, buildCoordInputs } from './coord-inputs.js';
 
@@ -250,5 +250,29 @@ describe('applyCoordEdit', () => {
     expect(
       applyCoordEdit(sticker, { kind: 'sticker', x: 7, y: 8, width: 100, rotation: -90 }),
     ).toMatchObject({ x: 7, y: 8, width: 100, height: 25, rotation: 270 });
+  });
+
+  it('clamps a too-small sticker width without squashing the aspect ratio', () => {
+    const wide: StickerShape = {
+      id: 's',
+      kind: 'sticker',
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 100,
+      src: 'data:image/svg+xml,',
+      label: 'AI generated',
+      rotation: 0,
+    };
+    const shrunk = applyCoordEdit(wide, { kind: 'sticker', x: 0, y: 0, width: 1, rotation: 0 });
+    expect(shrunk).toMatchObject({ width: 4 * STICKER_MIN_SIZE, height: STICKER_MIN_SIZE });
+    const regrown = applyCoordEdit(shrunk, {
+      kind: 'sticker',
+      x: 0,
+      y: 0,
+      width: 400,
+      rotation: 0,
+    });
+    expect(regrown).toMatchObject({ width: 400, height: 100 });
   });
 });

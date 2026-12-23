@@ -406,8 +406,14 @@ export function applyCoordEdit(shape: Shape, edit: ShapeCoordEdit): Shape {
     }
     case 'sticker': {
       if (edit.kind !== 'sticker') return shape;
-      const width = Math.max(STICKER_MIN_SIZE, edit.width);
-      const height = Math.max(STICKER_MIN_SIZE, Math.round((width * shape.height) / shape.width));
+      // Clamp the width so the derived height can't fall below the minimum:
+      // clamping the height alone would change the aspect ratio for good.
+      const minWidth = Math.max(
+        STICKER_MIN_SIZE,
+        Math.ceil((STICKER_MIN_SIZE * shape.width) / shape.height),
+      );
+      const width = Math.max(minWidth, edit.width);
+      const height = Math.round((width * shape.height) / shape.width);
       const next: StickerShape = {
         ...shape,
         x: edit.x,

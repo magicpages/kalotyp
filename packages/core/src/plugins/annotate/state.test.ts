@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   type ArrowShape,
   addShape,
+  createCenteredEmoji,
   createCenteredShape,
-  DEFAULT_EMOJI,
   defaultEmojiSize,
   defaultStylePalette,
   deleteShape,
@@ -204,13 +204,11 @@ describe('annotate state', () => {
   describe('createCenteredShape (keyboard placement)', () => {
     const style = defaultStylePalette();
 
-    it('lists the keyboard-placeable kinds and excludes freehand/highlight', () => {
-      expect([...KEYBOARD_PLACEABLE_KINDS].sort()).toEqual(
-        ['arrow', 'ellipse', 'emoji', 'rect', 'text'].sort(),
-      );
+    it('lists the keyboard-placeable kinds and excludes freehand/highlight/emoji', () => {
+      expect([...KEYBOARD_PLACEABLE_KINDS].sort()).toEqual(['arrow', 'ellipse', 'rect', 'text']);
       expect(isKeyboardPlaceableKind('rect')).toBe(true);
       expect(isKeyboardPlaceableKind('text')).toBe(true);
-      expect(isKeyboardPlaceableKind('emoji')).toBe(true);
+      expect(isKeyboardPlaceableKind('emoji')).toBe(false);
       expect(isKeyboardPlaceableKind('freehand')).toBe(false);
       expect(isKeyboardPlaceableKind('highlight')).toBe(false);
     });
@@ -277,12 +275,11 @@ describe('annotate state', () => {
       expect(shape.height).toBe(80);
     });
 
-    it('places the armed emoji as a centred square sized to ~20% of the shorter edge', () => {
-      const shape = createCenteredShape('emoji', {
+    it('createCenteredEmoji places a centred square sized to ~20% of the shorter edge', () => {
+      const shape = createCenteredEmoji('🚀', {
         imageSize: { width: 1000, height: 800 },
-        style: { ...style, emoji: '🚀' },
         id: 's_5',
-      }) as EmojiShape;
+      });
       expect(shape.kind).toBe('emoji');
       expect(shape.emoji).toBe('🚀');
       // 20% of the 800px short edge = 160.
@@ -306,10 +303,6 @@ describe('annotate state', () => {
   });
 
   describe('emoji shape', () => {
-    it('seeds the default emoji in the style palette', () => {
-      expect(defaultStylePalette().emoji).toBe(DEFAULT_EMOJI);
-    });
-
     it('translateShape moves an emoji by dx/dy', () => {
       expect(translateShape(makeEmoji('e', 100, 100, 80), 5, 7)).toMatchObject({
         x: 105,
@@ -325,10 +318,10 @@ describe('annotate state', () => {
         'horizontal',
         dims,
       ) as EmojiShape;
-      // Reflection negates the spin direction; box repositions.
+      // Reflection negates the spin direction on either axis; the box repositions.
       expect(h).toMatchObject({ x: 1000 - 100 - 80, y: 50, size: 80, emoji: '😀', rotation: 270 });
       const v = mirrorShape(makeEmoji('e', 100, 50, 80, '😀', 90), 'vertical', dims) as EmojiShape;
-      expect(v).toMatchObject({ x: 100, y: 800 - 50 - 80, size: 80, rotation: 90 });
+      expect(v).toMatchObject({ x: 100, y: 800 - 50 - 80, size: 80, rotation: 270 });
     });
 
     it('rotates an emoji 90° CW keeping it square, advancing its angle', () => {
@@ -393,6 +386,35 @@ describe('annotate state', () => {
       if (next.kind !== 'freehand') throw new Error('expected freehand');
       expect(next.points[0]).toEqual({ x: 900, y: 200 });
       expect(next.points[1]).toEqual({ x: 890, y: 210 });
+    });
+
+    it('moves a text block to the mirrored spot without reversing its lines', () => {
+      const text: TextShape = {
+        id: 't_1',
+        kind: 'text',
+        x: 100,
+        y: 50,
+        text: 'ab\nabcd',
+        fontSize: 20,
+        color: '#000',
+        textAlign: 'left',
+        fontFamily: 'inter',
+        fontWeight: 'normal',
+        fontStyle: 'normal',
+      };
+      const tenPerChar = (line: string) => line.length * 10;
+      // The block is 40 wide (widest line) and 2 × 20 × 1.2 = 48 tall.
+      expect(mirrorShape(text, 'horizontal', dims, tenPerChar)).toMatchObject({
+        x: 1000 - 100 - 40,
+        y: 50,
+        text: 'ab\nabcd',
+        textAlign: 'right',
+      });
+      expect(mirrorShape(text, 'vertical', dims, tenPerChar)).toMatchObject({
+        x: 100,
+        y: 800 - 50 - 48,
+        textAlign: 'left',
+      });
     });
   });
 

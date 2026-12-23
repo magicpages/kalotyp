@@ -20,6 +20,7 @@ export interface CheatsheetHandle {
 const CONTEXT_ORDER: ReadonlyArray<KeyboardShortcutContext> = [
   'editor',
   'annotate',
+  'sticker',
   'redact',
   'text',
 ];

@@ -111,13 +111,16 @@ function makeStubDeps(overrides: Partial<EditorDependencies> = {}): EditorDepend
         fontWeight: 'normal',
         fontStyle: 'normal',
         textAlign: 'left',
-        emoji: '😀',
       },
       imageSize: { width: 800, height: 600 },
       nextShapeNumber: 1,
     }),
     mount: () => ({ destroy: () => {} }),
     bake: async (_state, source: SourceImage) => source,
+  };
+  const stubSticker: UtilityPlugin<AnnotateState> = {
+    ...stubAnnotate,
+    id: 'sticker',
   };
   const stubResize: UtilityPlugin<ResizeState> = {
     id: 'resize',
@@ -162,6 +165,7 @@ function makeStubDeps(overrides: Partial<EditorDependencies> = {}): EditorDepend
     createFinetunePlugin: () => stubFinetune,
     createFilterPlugin: () => stubFilter,
     createAnnotatePlugin: () => stubAnnotate,
+    createStickerPlugin: () => stubSticker,
     createRedactPlugin: () => stubRedact,
     createResizePlugin: () => stubResize,
     createFramePlugin: () => stubFrame,
@@ -399,11 +403,11 @@ describe('openDefaultEditor (Ghost contract)', () => {
     ).not.toThrow();
   });
 
-  it('renders a util nav with the nine Phase 6.4 utilities, crop active by default', async () => {
+  it('renders a util nav with the ten utilities, crop active by default', async () => {
     openDefaultEditor({ src: sourceFile }, makeStubDeps());
     await vi.waitFor(() => {
       const buttons = document.querySelectorAll<HTMLButtonElement>('.kalotyp-util-nav-button');
-      expect(buttons.length).toBe(9);
+      expect(buttons.length).toBe(10);
     });
     // Trim is omitted from the nav per Phase 6.4 / — Ghost
     // never invokes the editor with video content. The remaining
@@ -419,6 +423,7 @@ describe('openDefaultEditor (Ghost contract)', () => {
       'filter',
       'finetune',
       'annotate',
+      'sticker',
       'redact',
       'resize',
       'frame',
@@ -480,6 +485,7 @@ describe('openDefaultEditor (Ghost contract)', () => {
         | 'finetune'
         | 'filter'
         | 'annotate'
+        | 'sticker'
         | 'redact'
         | 'resize'
         | 'frame',
@@ -501,6 +507,7 @@ describe('openDefaultEditor (Ghost contract)', () => {
       createFinetunePlugin: () => recordingPlugin('finetune') as UtilityPlugin<FinetuneState>,
       createFilterPlugin: () => recordingPlugin('filter') as UtilityPlugin<FinetuneState>,
       createAnnotatePlugin: () => recordingPlugin('annotate') as UtilityPlugin<AnnotateState>,
+      createStickerPlugin: () => recordingPlugin('sticker') as UtilityPlugin<AnnotateState>,
       createRedactPlugin: () => recordingPlugin('redact') as UtilityPlugin<RedactState>,
       createResizePlugin: () => recordingPlugin('resize') as UtilityPlugin<ResizeState>,
       createFramePlugin: () => recordingPlugin('frame') as UtilityPlugin<FrameState>,
@@ -597,6 +604,118 @@ describe('openDefaultEditor (Ghost contract)', () => {
       gamma: 0,
     }));
     expect(finetuneStore.get().saturation).toBe(40);
+  });
+
+  it('the Sticker tab edits the annotate store and commits through its own bake', async () => {
+    const captured: { stickerStore?: Store<AnnotateState>; annotateStore?: Store<AnnotateState> } =
+      {};
+    const baked: Array<{ id: string; shapeCount: number }> = [];
+    const recording = (
+      id: 'annotate' | 'sticker',
+      key: 'annotateStore' | 'stickerStore',
+    ): UtilityPlugin<AnnotateState> => {
+      const base = makeStubDeps().createAnnotatePlugin({ panelHost: document.body });
+      return {
+        ...base,
+        id,
+        mount: (_host, _ctx, store) => {
+          captured[key] = store;
+          return { destroy: () => {} };
+        },
+        bake: async (state, source: SourceImage) => {
+          baked.push({ id, shapeCount: state.shapes.length });
+          return source;
+        },
+      };
+    };
+    const deps = makeStubDeps({
+      createAnnotatePlugin: () => recording('annotate', 'annotateStore'),
+      createStickerPlugin: () => recording('sticker', 'stickerStore'),
+    });
+    openDefaultEditor({ src: sourceFile, util: 'sticker' }, deps);
+    await vi.waitFor(() => expect(captured.stickerStore).toBeDefined());
+    const stickerStore = captured.stickerStore;
+    if (!stickerStore) throw new Error('sticker mount did not capture its store');
+
+    stickerStore.update((current) => ({
+      ...current,
+      shapes: [
+        {
+          id: 's_1',
+          kind: 'sticker',
+          x: 10,
+          y: 10,
+          width: 100,
+          height: 20,
+          src: 'data:image/png;base64,',
+          label: 'AI generated',
+          rotation: 0,
+        },
+      ],
+    }));
+
+    // Leaving the tab commits the sticker through the sticker slot's bake…
+    document
+      .querySelector<HTMLButtonElement>('.kalotyp-util-nav-button[data-utility-id="annotate"]')
+      ?.click();
+    await vi.waitFor(() => expect(captured.annotateStore).toBeDefined());
+    expect(baked).toEqual([{ id: 'sticker', shapeCount: 1 }]);
+    // …and Annotate mounts on the same, now reset, store.
+    expect(captured.annotateStore).toBe(stickerStore);
+    expect(stickerStore.get().shapes).toEqual([]);
+  });
+
+  it('commits a slow bake once when the user clicks two tabs while it runs', async () => {
+    let stickerStore: Store<AnnotateState> | undefined;
+    let releaseBake: () => void = () => {};
+    let bakes = 0;
+    const base = makeStubDeps().createAnnotatePlugin({ panelHost: document.body });
+    const slowSticker: UtilityPlugin<AnnotateState> = {
+      ...base,
+      id: 'sticker',
+      mount: (_host, _ctx, store) => {
+        stickerStore = store;
+        return { destroy: () => {} };
+      },
+      bake: (_state, source: SourceImage) => {
+        bakes += 1;
+        return new Promise((resolve) => {
+          releaseBake = () => resolve(source);
+        });
+      },
+    };
+    openDefaultEditor(
+      { src: sourceFile, util: 'sticker' },
+      makeStubDeps({ createStickerPlugin: () => slowSticker }),
+    );
+    await vi.waitFor(() => expect(stickerStore).toBeDefined());
+    stickerStore?.update((current) => ({
+      ...current,
+      shapes: [
+        {
+          id: 's_1',
+          kind: 'sticker',
+          x: 10,
+          y: 10,
+          width: 100,
+          height: 20,
+          src: 'data:image/png;base64,',
+          label: 'AI generated',
+          rotation: 0,
+        },
+      ],
+    }));
+
+    const navButton = (id: string) =>
+      document.querySelector<HTMLButtonElement>(
+        `.kalotyp-util-nav-button[data-utility-id="${id}"]`,
+      );
+    navButton('annotate')?.click();
+    navButton('crop')?.click();
+    releaseBake();
+
+    await vi.waitFor(() => expect(navButton('crop')?.getAttribute('aria-selected')).toBe('true'));
+    expect(bakes).toBe(1);
   });
 
   it('honours `util` to set the initial active utility', async () => {

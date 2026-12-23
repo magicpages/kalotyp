@@ -4,7 +4,7 @@
  *
  * Reads the list/names/groups from `unicode-emoji-json` (MIT) via
  * scripts/emoji-source.mjs and emits a compact, typed module at
- * `packages/ui/src/plugins/annotate/emoji-data.ts`.
+ * `packages/ui/src/plugins/sticker/emoji-data.ts`.
  *
  * Each entry is `{ char, name }`. Emoji render with the OS colour-emoji font at
  * runtime — no artwork is bundled — so no image key is needed.
@@ -18,7 +18,7 @@ import { getEmojiCatalogue } from './emoji-source.mjs';
 
 // `import.meta.dirname` needs Node >=20.11; this works on the repo's >=20.10 floor.
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const outPath = resolve(repoRoot, 'packages/ui/src/plugins/annotate/emoji-data.ts');
+const outPath = resolve(repoRoot, 'packages/ui/src/plugins/sticker/emoji-data.ts');
 
 const { groups } = await getEmojiCatalogue();
 

@@ -228,10 +228,10 @@ root carries no `dark` class, so the editor stays light by default.
 
 ## Emoji
 
-The annotate emoji tool renders emoji with the **OS native colour-emoji font** —
-in the picker and when baking. No artwork is bundled or fetched, so uploading
-just `kalotyp.js` + `kalotyp.css` yields a fully working emoji tool with no CSP
-or hosting to configure.
+The Sticker tab's emoji picker renders emoji with the **OS native colour-emoji
+font**, in the picker and when baking. No artwork is bundled or fetched, so
+uploading just `kalotyp.js` + `kalotyp.css` yields working emoji with no CSP or
+hosting to configure.
 
 The OS emoji fonts are bitmap on macOS/iOS (Apple Color Emoji) and Android/Linux
 (Noto), so a glyph drawn past its native strike would blur — and Firefox won't

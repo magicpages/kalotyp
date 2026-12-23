@@ -19,10 +19,10 @@ describe('KEYBOARD_SHORTCUTS', () => {
     }
   });
 
-  it('lists the four contexts the cheatsheet groups by', () => {
+  it('lists the five contexts the cheatsheet groups by', () => {
     const seen = new Set<KeyboardShortcutContext>();
     for (const shortcut of KEYBOARD_SHORTCUTS) seen.add(shortcut.context);
-    expect(seen).toEqual(new Set(['editor', 'annotate', 'redact', 'text']));
+    expect(seen).toEqual(new Set(['editor', 'annotate', 'sticker', 'redact', 'text']));
   });
 
   it('includes the discoverability shortcut (? opens cheatsheet)', () => {

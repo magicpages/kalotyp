@@ -49,6 +49,7 @@ const PLUGIN_TABS = [
   'filter',
   'finetune',
   'annotate',
+  'sticker',
   'redact',
   'resize',
   'frame',

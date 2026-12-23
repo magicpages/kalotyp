@@ -32,6 +32,7 @@ import {
   type SourceImage,
   type Store,
   type UndoResult,
+  type UtilityContext,
   type UtilityHandle,
   type UtilityId,
   type UtilityPlugin,
@@ -50,6 +51,7 @@ import {
   createRedactPlugin,
   createResizePlugin,
   createRotatePlugin,
+  createStickerPlugin,
   type FocusTrapHandle,
   getSiteScope,
   icon,
@@ -75,6 +77,12 @@ import type {
   FrameOption,
 } from './contract.js';
 import { DEFAULT_CROP_PRESETS } from './default-presets.js';
+import {
+  type ChainEntry,
+  canvasMeasureLine,
+  chainWithReadableFlip,
+  createFlipPreview,
+} from './flip-placement.js';
 import { sourceToFile } from './source-image.js';
 
 type CropFactoryOptions = {
@@ -98,6 +106,10 @@ export interface EditorDependencies {
   createFinetunePlugin(options: { panelHost: HTMLElement }): UtilityPlugin<FinetuneState>;
   createFilterPlugin(options: { panelHost: HTMLElement }): UtilityPlugin<FinetuneState>;
   createAnnotatePlugin(options: { panelHost: HTMLElement }): UtilityPlugin<AnnotateState>;
+  createStickerPlugin(options: {
+    panelHost: HTMLElement;
+    siteScope: string;
+  }): UtilityPlugin<AnnotateState>;
   createRedactPlugin(options: { panelHost: HTMLElement }): UtilityPlugin<RedactState>;
   createResizePlugin(options: { panelHost: HTMLElement }): UtilityPlugin<ResizeState>;
   createFramePlugin(options: FrameFactoryOptions): UtilityPlugin<FrameState>;
@@ -114,6 +126,7 @@ const defaultDependencies: EditorDependencies = {
   createFinetunePlugin,
   createFilterPlugin,
   createAnnotatePlugin,
+  createStickerPlugin,
   createRedactPlugin,
   createResizePlugin,
   createFramePlugin,
@@ -127,6 +140,7 @@ const NAV_ORDER: readonly UtilityNavEntry[] = [
   { id: 'filter', label: 'Filter' },
   { id: 'finetune', label: 'Finetune' },
   { id: 'annotate', label: 'Annotate' },
+  { id: 'sticker', label: 'Sticker' },
   { id: 'redact', label: 'Redact' },
   { id: 'resize', label: 'Resize' },
   { id: 'frame', label: 'Frame' },
@@ -136,11 +150,6 @@ interface PluginSlot<TState extends object> {
   readonly id: UtilityId;
   readonly plugin: UtilityPlugin<TState>;
   readonly store: Store<TState>;
-}
-
-interface ChainEntry {
-  readonly id: UtilityId;
-  readonly state: object;
 }
 
 interface SessionState {
@@ -237,7 +246,7 @@ export function openDefaultEditor(
     NAV_ORDER,
     initialActiveId,
     (id) => {
-      void switchActive(id);
+      runExclusive(() => switchActive(id));
     },
     { panelId: shell.utilMain.id },
   );
@@ -245,8 +254,8 @@ export function openDefaultEditor(
   shell.navTools.appendChild(nav.container);
 
   const historyControls = buildHistoryControls({
-    onUndo: () => doUndo(),
-    onRedo: () => doRedo(),
+    onUndo: () => runExclusive(doUndo),
+    onRedo: () => runExclusive(doRedo),
   });
   historyControls.undoButton.disabled = true;
   historyControls.redoButton.disabled = true;
@@ -306,8 +315,8 @@ export function openDefaultEditor(
   });
 
   const removeKeyboard = installKeyboardShortcuts({
-    onUndo: () => doUndo(),
-    onRedo: () => doRedo(),
+    onUndo: () => runExclusive(doUndo),
+    onRedo: () => runExclusive(doRedo),
     onEscape: () => requestClose(),
     onCheatsheet: () => toggleCheatsheet(),
   });
@@ -330,6 +339,26 @@ export function openDefaultEditor(
     return true;
   }
 
+  // Tab switches and undo/redo run one at a time. Leaving a tab can await a
+  // slow bake (sticker images decode first); a second click in that window
+  // would otherwise commit the same state and working image twice. A queued
+  // task rechecks the active tab itself (`switchActive` returns early).
+  let pendingTask: Promise<void> | undefined;
+  function runExclusive(task: () => Promise<void>): void {
+    const run = (): Promise<void> =>
+      task().catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : 'Unknown error';
+        shell.announce(`Couldn't apply the change. ${message}`);
+      });
+    // Run straight away when idle so a tab switch with nothing to bake still
+    // completes in the click's own task.
+    const next = pendingTask ? pendingTask.then(run) : run();
+    pendingTask = next;
+    void next.finally(() => {
+      if (pendingTask === next) pendingTask = undefined;
+    });
+  }
+
   async function switchActive(id: UtilityId): Promise<void> {
     if (!session.sourceImage) return;
     if (session.active?.id === id) return;
@@ -344,7 +373,7 @@ export function openDefaultEditor(
     // moment where the old tab is still bold.
     const needsBake = activeHasCommittableState();
     if (needsBake) {
-      await commitActiveIntoChain(session, editorBus, viewportController);
+      await commitActiveIntoChain(session, editorBus, viewportController, dependencies);
     }
 
     session.active?.handle.destroy();
@@ -357,7 +386,7 @@ export function openDefaultEditor(
     viewportController.resetPan();
 
     const upstream = session.workingImage ?? session.sourceImage;
-    const ctx = { source: upstream, bus: editorBus, viewport: viewportController };
+    const ctx = mountContext(session, id, upstream, editorBus, viewportController, dependencies);
     const handle = slot.plugin.mount(shell.stage, ctx, slot.store);
     session.active = { id, handle };
 
@@ -381,18 +410,18 @@ export function openDefaultEditor(
     historyControls.redoButton.disabled = !session.history?.canRedo();
   }
 
-  function doUndo(): void {
+  async function doUndo(): Promise<void> {
     if (!session.history) return;
     const result = session.history.undo(captureSnapshot(session));
     if (!result) return;
-    void applyHistoryResult(result);
+    await applyHistoryResult(result);
   }
 
-  function doRedo(): void {
+  async function doRedo(): Promise<void> {
     if (!session.history) return;
     const result = session.history.redo(captureSnapshot(session));
     if (!result) return;
-    void applyHistoryResult(result);
+    await applyHistoryResult(result);
   }
 
   async function applyHistoryResult(result: UndoResult): Promise<void> {
@@ -402,10 +431,7 @@ export function openDefaultEditor(
       // before plugins re-subscribe to fresh state on the new base.
       const restoredChain = result.snapshot.get(CHAIN_SNAPSHOT_KEY) as ChainEntry[] | undefined;
       if (restoredChain !== undefined) {
-        session.committedChain = restoredChain.map((entry) => ({
-          id: entry.id,
-          state: entry.state,
-        }));
+        session.committedChain = restoredChain.map((entry) => ({ ...entry }));
         await recomputeWorkingImage(session, dependencies);
       }
       for (const [utility, value] of result.snapshot) {
@@ -424,11 +450,14 @@ export function openDefaultEditor(
       const slot = session.slots.get(activeId);
       if (slot && session.workingImage) {
         session.active?.handle.destroy();
-        const ctx = {
-          source: session.workingImage,
-          bus: editorBus,
-          viewport: viewportController,
-        };
+        const ctx = mountContext(
+          session,
+          activeId,
+          session.workingImage,
+          editorBus,
+          viewportController,
+          dependencies,
+        );
         const handle = slot.plugin.mount(shell.stage, ctx, slot.store);
         session.active = { id: activeId, handle };
       }
@@ -510,6 +539,7 @@ export function openDefaultEditor(
       // The working image already has the committed chain baked in;
       // only the active plugin's bake (if dirty) is left to run.
       const baseImage = session.workingImage ?? session.sourceImage;
+      const sourceImage = session.sourceImage;
       let baked = baseImage;
       const active = session.active;
       if (active) {
@@ -517,7 +547,15 @@ export function openDefaultEditor(
         if (slot) {
           const state = slot.store.get();
           if (!pluginStateIsNoOp(active.id, state)) {
-            baked = await slot.plugin.bake(state, baseImage);
+            // A flip saved straight from its tab lands where a tab switch
+            // would put it, so text, emoji and stickers stay readable.
+            const reordered =
+              active.id === 'flip'
+                ? chainWithReadableFlip(session.committedChain, state, canvasMeasureLine())
+                : null;
+            baked = reordered
+              ? await runEntries(session, dependencies, reordered, sourceImage)
+              : await slot.plugin.bake(state, baseImage);
           }
         }
       }
@@ -631,6 +669,10 @@ async function initialiseSession(
   const filterPlugin = dependencies.createFilterPlugin({ panelHost: shell.utilMain });
 
   const annotatePlugin = dependencies.createAnnotatePlugin({ panelHost: shell.utilMain });
+  const stickerPlugin = dependencies.createStickerPlugin({
+    panelHost: shell.utilMain,
+    siteScope: getSiteScope(options.src),
+  });
   const redactPlugin = dependencies.createRedactPlugin({ panelHost: shell.utilMain });
   const resizePlugin = dependencies.createResizePlugin({ panelHost: shell.utilMain });
   const framePlugin = dependencies.createFramePlugin({
@@ -656,6 +698,17 @@ async function initialiseSession(
     });
   }
   registerSlot(session, annotatePlugin, initCtx);
+  // Stickers are annotate shapes: the Sticker tab edits the annotate slot's
+  // store and bakes with the annotate bake, so either tab can commit them.
+  const annotateSlotForSticker = session.slots.get('annotate');
+  if (annotateSlotForSticker) {
+    session.slots.set('sticker', {
+      id: 'sticker',
+      // Slots are stored type-erased; same cast as the filter slot above.
+      plugin: stickerPlugin as UtilityPlugin<object>,
+      store: annotateSlotForSticker.store,
+    });
+  }
   registerSlot(session, redactPlugin, initCtx);
   registerSlot(session, resizePlugin, initCtx);
   registerSlot(session, framePlugin, initCtx);
@@ -735,7 +788,8 @@ function pluginStateIsNoOp(id: UtilityId, state: object): boolean {
       if (!s) return false;
       return isFinetuneNoOp(s);
     }
-    case 'annotate': {
+    case 'annotate':
+    case 'sticker': {
       const shapes = (state as Partial<AnnotateState>).shapes;
       return Array.isArray(shapes) && shapes.length === 0;
     }
@@ -762,6 +816,7 @@ async function commitActiveIntoChain(
   session: SessionState,
   editorBus: EventBus<EditorEvents>,
   viewportController: ViewportController,
+  dependencies: EditorDependencies,
 ): Promise<void> {
   if (!session.active) return;
   if (!session.workingImage) return;
@@ -775,9 +830,21 @@ async function commitActiveIntoChain(
   const state = slot.store.get();
   if (pluginStateIsNoOp(commitId, state)) return;
 
-  const baked = await slot.plugin.bake(state, session.workingImage);
-  session.workingImage = baked;
-  session.committedChain.push({ id: slot.id, state: structuredClone(state) });
+  const reordered =
+    commitId === 'flip'
+      ? chainWithReadableFlip(session.committedChain, structuredClone(state), canvasMeasureLine())
+      : null;
+  if (reordered) {
+    // The flip moves in front of text, emoji and stickers so they stay
+    // readable (#58); the image is replayed from the source.
+    session.committedChain = reordered;
+    await recomputeWorkingImage(session, dependencies);
+  } else {
+    const inputSize = { width: session.workingImage.width, height: session.workingImage.height };
+    session.workingImage = await slot.plugin.bake(state, session.workingImage);
+    session.committedChain.push({ id: slot.id, state: structuredClone(state), inputSize });
+  }
+  if (!session.workingImage) return;
 
   // Reset the plugin's store to a fresh initial state against the new
   // working image. Filter and finetune share the store; one reset
@@ -792,17 +859,48 @@ async function recomputeWorkingImage(
   dependencies: EditorDependencies,
 ): Promise<void> {
   if (!session.sourceImage) return;
+  session.workingImage = await runEntries(
+    session,
+    dependencies,
+    session.committedChain,
+    session.sourceImage,
+  );
+}
+
+async function runEntries(
+  session: SessionState,
+  dependencies: EditorDependencies,
+  entries: readonly ChainEntry[],
+  source: SourceImage,
+): Promise<SourceImage> {
   const links: ChainLink[] = [];
-  for (const entry of session.committedChain) {
+  for (const entry of entries) {
     const slot = session.slots.get(entry.id);
     if (!slot) continue;
     links.push({ id: entry.id, plugin: slot.plugin, state: entry.state });
   }
-  if (links.length === 0) {
-    session.workingImage = session.sourceImage;
-    return;
-  }
-  session.workingImage = await dependencies.runUtilityChain(links, session.sourceImage);
+  if (links.length === 0) return source;
+  return dependencies.runUtilityChain(links, source);
+}
+
+/** Context for mounting tab `id`. The Flip tab also gets a preview of its commit. */
+function mountContext(
+  session: SessionState,
+  id: UtilityId,
+  source: SourceImage,
+  editorBus: EventBus<EditorEvents>,
+  viewportController: ViewportController,
+  dependencies: EditorDependencies,
+): UtilityContext {
+  const ctx = { source, bus: editorBus, viewport: viewportController };
+  if (id !== 'flip' || !session.sourceImage) return ctx;
+  const previewCommit = createFlipPreview(
+    session.committedChain,
+    session.sourceImage,
+    (entries, image) => runEntries(session, dependencies, entries, image),
+    canvasMeasureLine(),
+  );
+  return { ...ctx, previewCommit };
 }
 
 function readInitialUtility(options: EditorOptions): UtilityId {

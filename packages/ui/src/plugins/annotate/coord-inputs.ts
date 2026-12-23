@@ -31,6 +31,8 @@ import {
   normalizeAngle,
   type RectShape,
   type Shape,
+  STICKER_MIN_SIZE,
+  type StickerShape,
   type TextShape,
 } from '@magicpages/kalotyp-core';
 
@@ -70,7 +72,16 @@ export type ShapeCoordEdit =
       readonly y: number;
       readonly size: number;
       readonly rotation: number;
+    }
+  | {
+      readonly kind: 'sticker';
+      readonly x: number;
+      readonly y: number;
+      readonly width: number;
+      readonly rotation: number;
     };
+
+type CoordKind = Exclude<Shape['kind'], 'freehand' | 'highlight'>;
 
 export interface CoordInputsHandle {
   readonly container: HTMLDivElement;
@@ -115,6 +126,14 @@ const EMOJI_FIELDS: ReadonlyArray<FieldSpec> = [
   { id: 'rotation', label: 'Angle', unit: 'degrees' },
 ];
 
+/** Height follows width so the artwork never distorts; there's no Height field. */
+const STICKER_FIELDS: ReadonlyArray<FieldSpec> = [
+  { id: 'x', label: 'X' },
+  { id: 'y', label: 'Y' },
+  { id: 'width', label: 'Width', min: STICKER_MIN_SIZE },
+  { id: 'rotation', label: 'Angle', unit: 'degrees' },
+];
+
 /**
  * Build a single per-selection coordinate-input row. The row reuses
  * the same `kalotyp-annotate-coords-*` class set across shape kinds
@@ -128,10 +147,10 @@ export function buildCoordInputs(options: CoordInputsOptions): CoordInputsHandle
   container.hidden = true;
 
   let activeShape: Shape | null = null;
-  let activeKind: 'rect' | 'ellipse' | 'arrow' | 'text' | 'emoji' | null = null;
+  let activeKind: CoordKind | null = null;
   const inputs = new Map<string, HTMLInputElement>();
 
-  function rebuildFor(kind: 'rect' | 'ellipse' | 'arrow' | 'text' | 'emoji'): void {
+  function rebuildFor(kind: CoordKind): void {
     container.replaceChildren();
     inputs.clear();
     const fields = fieldsFor(kind);
@@ -203,6 +222,13 @@ export function buildCoordInputs(options: CoordInputsOptions): CoordInputsHandle
         setVal('rotation', shape.rotation);
         return;
       }
+      case 'sticker': {
+        setVal('x', shape.x);
+        setVal('y', shape.y);
+        setVal('width', shape.width);
+        setVal('rotation', shape.rotation);
+        return;
+      }
       default:
         // freehand / highlight don't expose coordinate inputs (they're
         // pointer-only per ). The mount layer hides the row
@@ -261,6 +287,14 @@ export function buildCoordInputs(options: CoordInputsOptions): CoordInputsHandle
         if (![x, y, size, rotation].every(Number.isFinite)) return null;
         return { kind: 'emoji', x, y, size, rotation };
       }
+      case 'sticker': {
+        const x = Math.round(num('x'));
+        const y = Math.round(num('y'));
+        const width = Math.round(num('width'));
+        const rotation = Math.round(num('rotation'));
+        if (![x, y, width, rotation].every(Number.isFinite)) return null;
+        return { kind: 'sticker', x, y, width, rotation };
+      }
       default:
         return null;
     }
@@ -303,9 +337,7 @@ export function buildCoordInputs(options: CoordInputsOptions): CoordInputsHandle
   };
 }
 
-function fieldsFor(
-  kind: 'rect' | 'ellipse' | 'arrow' | 'text' | 'emoji',
-): ReadonlyArray<FieldSpec> {
+function fieldsFor(kind: CoordKind): ReadonlyArray<FieldSpec> {
   switch (kind) {
     case 'rect':
     case 'ellipse':
@@ -316,6 +348,8 @@ function fieldsFor(
       return TEXT_FIELDS;
     case 'emoji':
       return EMOJI_FIELDS;
+    case 'sticker':
+      return STICKER_FIELDS;
   }
 }
 
@@ -366,6 +400,28 @@ export function applyCoordEdit(shape: Shape, edit: ShapeCoordEdit): Shape {
         x: edit.x,
         y: edit.y,
         size: Math.min(EMOJI_MAX_SIZE, Math.max(EMOJI_MIN_SIZE, edit.size)),
+        rotation: normalizeAngle(edit.rotation),
+      };
+      return next;
+    }
+    case 'sticker': {
+      if (edit.kind !== 'sticker') return shape;
+      // Clamp the width so the derived height can't fall below the minimum:
+      // clamping the height alone would change the aspect ratio for good. The
+      // height stays unrounded so the ratio survives any number of edits; the
+      // fields display rounded values.
+      const minWidth = Math.max(STICKER_MIN_SIZE, (STICKER_MIN_SIZE * shape.width) / shape.height);
+      // The field shows the rounded width; an edit to another field re-reads it,
+      // which must not nudge the stored width.
+      const typed = edit.width === Math.round(shape.width) ? shape.width : edit.width;
+      const width = Math.max(minWidth, typed);
+      const height = (width * shape.height) / shape.width;
+      const next: StickerShape = {
+        ...shape,
+        x: edit.x,
+        y: edit.y,
+        width,
+        height,
         rotation: normalizeAngle(edit.rotation),
       };
       return next;

@@ -19,12 +19,13 @@ export function hitTest(shape: Shape, point: Point): boolean {
     case 'text':
       // Picks anywhere inside the (filled) box.
       return pointInRect(point, boundingBoxOf(shape));
-    case 'emoji': {
+    case 'emoji':
+    case 'sticker': {
       const box = boundingBoxOf(shape);
       if (!shape.rotation) return pointInRect(point, box);
-      // Inverse-rotate the point about the sticker centre into the box's local
-      // (unrotated) frame, so picking follows the rotated glyph rather than its
-      // axis-aligned bounds.
+      // Inverse-rotate the point about the box centre into the box's local
+      // (unrotated) frame, so picking follows the rotated artwork rather than
+      // its axis-aligned bounds.
       const cx = box.x + box.width / 2;
       const cy = box.y + box.height / 2;
       const rad = (-shape.rotation * Math.PI) / 180;

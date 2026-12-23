@@ -9,9 +9,10 @@ import type {
   EmojiShape,
   RectShape,
   Shape,
+  StickerShape,
   TextShape,
 } from '@magicpages/kalotyp-core';
-import { EMOJI_MAX_SIZE } from '@magicpages/kalotyp-core';
+import { EMOJI_MAX_SIZE, STICKER_MIN_SIZE } from '@magicpages/kalotyp-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { applyCoordEdit, buildCoordInputs } from './coord-inputs.js';
 
@@ -232,5 +233,70 @@ describe('applyCoordEdit', () => {
       rotation: 400,
     }) as EmojiShape;
     expect(next.rotation).toBe(40);
+  });
+
+  it('keeps a sticker undistorted: a width edit rescales the height', () => {
+    const sticker: StickerShape = {
+      id: 's',
+      kind: 'sticker',
+      x: 0,
+      y: 0,
+      width: 200,
+      height: 50,
+      src: 'data:image/svg+xml,',
+      label: 'AI modified',
+      rotation: 0,
+    };
+    expect(
+      applyCoordEdit(sticker, { kind: 'sticker', x: 7, y: 8, width: 100, rotation: -90 }),
+    ).toMatchObject({ x: 7, y: 8, width: 100, height: 25, rotation: 270 });
+  });
+
+  it('clamps a too-small sticker width without squashing the aspect ratio', () => {
+    const wide: StickerShape = {
+      id: 's',
+      kind: 'sticker',
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 100,
+      src: 'data:image/svg+xml,',
+      label: 'AI generated',
+      rotation: 0,
+    };
+    const shrunk = applyCoordEdit(wide, { kind: 'sticker', x: 0, y: 0, width: 1, rotation: 0 });
+    expect(shrunk).toMatchObject({ width: 4 * STICKER_MIN_SIZE, height: STICKER_MIN_SIZE });
+    const regrown = applyCoordEdit(shrunk, {
+      kind: 'sticker',
+      x: 0,
+      y: 0,
+      width: 400,
+      rotation: 0,
+    });
+    expect(regrown).toMatchObject({ width: 400, height: 100 });
+  });
+
+  it('keeps a sticker ratio across width edits that do not divide evenly', () => {
+    const wide: StickerShape = {
+      id: 's',
+      kind: 'sticker',
+      x: 0,
+      y: 0,
+      width: 400,
+      height: 100,
+      src: 'data:image/svg+xml,',
+      label: 'AI generated',
+      rotation: 0,
+    };
+    const edit = (shape: StickerShape, width: number): StickerShape => {
+      const next = applyCoordEdit(shape, { kind: 'sticker', x: 0, y: 0, width, rotation: 0 });
+      if (next.kind !== 'sticker') throw new Error('expected a sticker');
+      return next;
+    };
+    const narrow = edit(wide, 34);
+    expect(narrow.height).toBeCloseTo(8.5);
+    const back = edit(narrow, 400);
+    expect(back.width).toBe(400);
+    expect(back.height).toBeCloseTo(100);
   });
 });

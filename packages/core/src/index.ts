@@ -110,8 +110,9 @@ export {
   addShape,
   assertNever,
   type CreateCenteredShapeContext,
+  createCenteredEmoji,
   createCenteredShape,
-  DEFAULT_EMOJI,
+  createCenteredSticker,
   DEFAULT_FONT_KEY,
   DEFAULT_PALETTE_COLOR,
   DEFAULT_STROKE_WIDTH,
@@ -143,6 +144,9 @@ export {
   rotateShape,
   type Shape,
   type ShapeKind,
+  STICKER_MIN_SIZE,
+  type StickerAsset,
+  type StickerShape,
   type StylePalette,
   selectShape,
   setActiveTool,
@@ -155,6 +159,11 @@ export {
   transformShapes,
   translateShape,
 } from './plugins/annotate/state.js';
+export {
+  loadStickerImage,
+  onStickerImageReady,
+  readyStickerImage,
+} from './plugins/annotate/sticker-images.js';
 export {
   estimateLineWidth,
   layoutTextLines,

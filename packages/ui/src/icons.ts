@@ -32,6 +32,7 @@ import {
   Trash2,
   Type as TypeIcon,
   Undo2,
+  Upload as UploadIcon,
 } from 'lucide';
 
 type IconNode = ReadonlyArray<readonly [string, Record<string, string | number>]>;
@@ -93,8 +94,12 @@ export type IconName =
   | 'alignCenter'
   | 'alignRight'
   | 'emoji'
-  | 'search';
+  | 'search'
+  | 'upload';
 
+// Every `as IconNode` below narrows Lucide's node type: its attribute values
+// are typed `string | number | undefined`, but Lucide's icon data never holds
+// an undefined attribute, so `iconHtml` never writes `attr="undefined"`.
 function resolve(name: IconName): IconNode {
   switch (name) {
     case 'select':
@@ -151,6 +156,8 @@ function resolve(name: IconName): IconNode {
       return SmileIcon as IconNode;
     case 'search':
       return SearchIcon as IconNode;
+    case 'upload':
+      return UploadIcon as IconNode;
   }
 }
 

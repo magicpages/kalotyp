@@ -43,7 +43,7 @@ const MAX_SEARCH_RESULTS = 180;
  */
 function fillEmojiVisual(button: HTMLElement, char: string): void {
   const glyph = document.createElement('span');
-  glyph.className = 'kalotyp-annotate-emoji-glyph';
+  glyph.className = 'kalotyp-sticker-emoji-glyph';
   glyph.textContent = char;
   // The button carries the accessible name; the glyph is decorative.
   glyph.setAttribute('aria-hidden', 'true');
@@ -55,20 +55,23 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
   let activeGroupIndex = 0;
 
   const root = document.createElement('div');
-  root.className = 'kalotyp-annotate-emoji-picker';
+  root.className = 'kalotyp-sticker-emoji-picker';
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', 'Emoji picker');
   root.hidden = true;
+  // Keys pressed inside the picker are the picker's: the canvas shortcuts
+  // (nudge, delete, Esc-to-deselect) skip events from this subtree.
+  root.dataset.kalotypOwnKeys = '';
 
   // ----- Header: title + close -----
   const header = document.createElement('div');
-  header.className = 'kalotyp-annotate-emoji-header';
+  header.className = 'kalotyp-sticker-emoji-header';
   const title = document.createElement('span');
-  title.className = 'kalotyp-annotate-emoji-title';
+  title.className = 'kalotyp-sticker-emoji-title';
   title.textContent = 'Emoji';
   const closeButton = document.createElement('button');
   closeButton.type = 'button';
-  closeButton.className = 'kalotyp-annotate-emoji-close';
+  closeButton.className = 'kalotyp-sticker-emoji-close';
   closeButton.innerHTML = icon('close');
   closeButton.setAttribute('aria-label', 'Close emoji picker');
   closeButton.title = 'Close';
@@ -78,11 +81,11 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
 
   // ----- Search -----
   const searchWrap = document.createElement('div');
-  searchWrap.className = 'kalotyp-annotate-emoji-search';
+  searchWrap.className = 'kalotyp-sticker-emoji-search';
   searchWrap.innerHTML = icon('search', { 'aria-hidden': 'true' });
   const searchInput = document.createElement('input');
   searchInput.type = 'search';
-  searchInput.className = 'kalotyp-annotate-emoji-search-input';
+  searchInput.className = 'kalotyp-sticker-emoji-search-input';
   searchInput.setAttribute('aria-label', 'Search emoji');
   searchInput.placeholder = 'Search emoji';
   searchInput.autocomplete = 'off';
@@ -91,7 +94,7 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
 
   // ----- Category tabs -----
   const tabs = document.createElement('div');
-  tabs.className = 'kalotyp-annotate-emoji-tabs';
+  tabs.className = 'kalotyp-sticker-emoji-tabs';
   // Plain category-filter buttons (aria-pressed), not an ARIA tablist — there
   // are no tab panels and search can leave none active, so tab semantics would
   // mislead assistive tech.
@@ -101,7 +104,7 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
   EMOJI_GROUPS.forEach((group, index) => {
     const tab = document.createElement('button');
     tab.type = 'button';
-    tab.className = 'kalotyp-annotate-emoji-tab';
+    tab.className = 'kalotyp-sticker-emoji-tab';
     tab.setAttribute('aria-label', group.label);
     tab.title = group.label;
     // The group's first emoji as the tab icon (OS-font glyph).
@@ -119,13 +122,13 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
 
   // ----- Grid + empty state -----
   const grid = document.createElement('div');
-  grid.className = 'kalotyp-annotate-emoji-grid';
+  grid.className = 'kalotyp-sticker-emoji-grid';
   grid.setAttribute('role', 'group');
   grid.setAttribute('aria-label', 'Emoji');
   grid.style.setProperty('--kalotyp-emoji-cols', String(GRID_COLUMNS));
 
   const empty = document.createElement('p');
-  empty.className = 'kalotyp-annotate-emoji-empty';
+  empty.className = 'kalotyp-sticker-emoji-empty';
   empty.textContent = 'No emoji found.';
   empty.hidden = true;
 
@@ -174,7 +177,7 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
     entries.forEach((entry, i) => {
       const cell = document.createElement('button');
       cell.type = 'button';
-      cell.className = 'kalotyp-annotate-emoji-cell';
+      cell.className = 'kalotyp-sticker-emoji-cell';
       // Roving tabindex: only the first cell is in the Tab order; arrow keys
       // move focus among cells. Keeps a several-hundred-cell grid from adding
       // that many Tab stops.
@@ -192,7 +195,7 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
   }
 
   function focusCell(index: number): void {
-    const cells = grid.querySelectorAll<HTMLButtonElement>('.kalotyp-annotate-emoji-cell');
+    const cells = grid.querySelectorAll<HTMLButtonElement>('.kalotyp-sticker-emoji-cell');
     const target = cells[index];
     if (!target) return;
     for (const cell of cells) cell.tabIndex = -1;
@@ -204,12 +207,12 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
     const target = event.target;
     if (
       !(target instanceof HTMLElement) ||
-      !target.classList.contains('kalotyp-annotate-emoji-cell')
+      !target.classList.contains('kalotyp-sticker-emoji-cell')
     ) {
       return;
     }
     const cells = Array.from(
-      grid.querySelectorAll<HTMLButtonElement>('.kalotyp-annotate-emoji-cell'),
+      grid.querySelectorAll<HTMLButtonElement>('.kalotyp-sticker-emoji-cell'),
     );
     const current = cells.indexOf(target as HTMLButtonElement);
     if (current === -1) return;
@@ -241,6 +244,14 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
   }
 
   const onSearchInput = (): void => runSearch(searchInput.value);
+  // Esc closes the picker only. Stopping propagation keeps it from reaching
+  // the editor's document-level Esc-to-close handler.
+  const onRootKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    options.onClose();
+  };
   // Keep the wheel inside the picker: the grid scrolls natively, but the event
   // must not reach the editor's stage zoom handler (which would zoom the image
   // instead). The stage listener is in the bubble phase, so stopping
@@ -248,6 +259,7 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
   const onWheel = (event: WheelEvent): void => event.stopPropagation();
   searchInput.addEventListener('input', onSearchInput);
   grid.addEventListener('keydown', onGridKeyDown);
+  root.addEventListener('keydown', onRootKeyDown);
   root.addEventListener('wheel', onWheel);
 
   setActiveGroup(0);
@@ -260,8 +272,14 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
     show(): void {
       open = true;
       root.hidden = false;
-      // Defer focus so the show-time layout settles first.
-      requestAnimationFrame(() => searchInput.focus());
+      // Defer focus so the show-time layout settles first. On touch screens
+      // focusing the search box would pop the on-screen keyboard over the
+      // grid, so focus the active category instead.
+      requestAnimationFrame(() => {
+        const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+        if (coarse) (tabButtons[activeGroupIndex] ?? searchInput).focus();
+        else searchInput.focus();
+      });
     },
     hide(): void {
       open = false;
@@ -270,6 +288,7 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
     destroy(): void {
       searchInput.removeEventListener('input', onSearchInput);
       grid.removeEventListener('keydown', onGridKeyDown);
+      root.removeEventListener('keydown', onRootKeyDown);
       root.removeEventListener('wheel', onWheel);
       root.remove();
     },

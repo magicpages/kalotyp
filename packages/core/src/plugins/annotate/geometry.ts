@@ -20,6 +20,7 @@ export function boundingBoxOf(shape: Shape): Rect {
     }
     case 'rect':
     case 'ellipse':
+    case 'sticker':
       return { x: shape.x, y: shape.y, width: shape.width, height: shape.height };
     case 'emoji':
       return { x: shape.x, y: shape.y, width: shape.size, height: shape.size };

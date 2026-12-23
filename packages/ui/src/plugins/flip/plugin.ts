@@ -22,6 +22,7 @@ export function createFlipPlugin(options: FlipPluginOptions): UtilityPlugin<Flip
         store,
         viewport: ctx.viewport,
         onCommit: () => ctx.bus.emit('commit', { utility: 'flip' }),
+        ...(ctx.previewCommit ? { previewCommit: ctx.previewCommit } : {}),
       });
       return { destroy: () => handle.destroy() };
     },

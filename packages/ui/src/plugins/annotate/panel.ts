@@ -85,7 +85,6 @@ const TOOL_DEFS: ReadonlyArray<{ id: AnnotateTool; label: string; icon: string }
   { id: 'arrow', label: 'Arrow', icon: icon('arrow') },
   { id: 'freehand', label: 'Freehand', icon: icon('freehand') },
   { id: 'highlight', label: 'Highlight', icon: icon('highlight') },
-  { id: 'emoji', label: 'Emoji', icon: icon('emoji') },
 ];
 
 /**

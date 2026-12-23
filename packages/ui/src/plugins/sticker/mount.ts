@@ -161,13 +161,19 @@ export function mountStickerUtility(options: MountStickerOptions): MountStickerH
 
   // Emoji picker: an overlay on the stage. Picking places the emoji and closes
   // the picker so the placed emoji is visible and its handles are reachable.
+  // Closing returns focus to the "Choose emoji" tile so it isn't lost with the
+  // hidden picker.
   const emojiPicker = buildEmojiPicker({
     host: stage.container,
     onSelect: (char) => {
       emojiPicker.hide();
       addCentred((id) => createCenteredEmoji(char, { imageSize, id }), `${char} emoji`);
+      panel.focusEmojiTile();
     },
-    onClose: () => emojiPicker.hide(),
+    onClose: () => {
+      emojiPicker.hide();
+      panel.focusEmojiTile();
+    },
   });
 
   const panel = buildStickerPanel({
@@ -179,9 +185,12 @@ export function mountStickerUtility(options: MountStickerOptions): MountStickerH
     onChooseEmoji: () => emojiPicker.show(),
     onUpload: (file) => {
       panel.setBusy(true);
+      panel.setNotice(null);
       void library.upload(file).then((result) => {
         panel.setBusy(false);
         panel.refresh();
+        // Problems stay on screen; a plain success only needs the announcement.
+        panel.setNotice(result.status === 'saved' ? null : result.message);
         announce(result.message);
       });
     },

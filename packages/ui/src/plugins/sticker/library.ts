@@ -14,12 +14,21 @@ import {
 import type { ImageStickerSet, StickerSet } from './panel.js';
 import { StickerUploadError, stickerFromFile } from './upload.js';
 
+/**
+ * Outcome of an upload: `saved` to the site library, kept for this `session`
+ * only (storage refused the write), or `refused` (nothing was added).
+ */
+export interface StickerUploadResult {
+  readonly status: 'saved' | 'session' | 'refused';
+  readonly message: string;
+}
+
 export interface StickerLibrary {
   set: StickerSet;
   variant: EuLabelVariant;
   stickersFor(set: ImageStickerSet, variant: EuLabelVariant): ReadonlyArray<LibrarySticker>;
-  /** Add an upload to "Yours"; resolves with a message for the live region. */
-  upload(file: File): Promise<{ readonly ok: boolean; readonly message: string }>;
+  /** Add an upload to "Yours"; resolves with the outcome and a message for the user. */
+  upload(file: File): Promise<StickerUploadResult>;
   /** Remove an upload; returns a message for the live region. */
   remove(sticker: LibrarySticker): string;
 }
@@ -40,22 +49,22 @@ export function createStickerLibrary(siteScope: string): StickerLibrary {
       } catch (error) {
         const message =
           error instanceof StickerUploadError ? error.message : 'That image could not be added.';
-        return { ok: false, message };
+        return { status: 'refused', message };
       }
       if (libraryCharCount(custom) + sticker.src.length > LIBRARY_CHAR_BUDGET) {
         return {
-          ok: false,
+          status: 'refused',
           message: 'Your sticker library is full. Remove a sticker to add another.',
         };
       }
       custom = [...custom, sticker];
       if (!saveCustomStickers(siteScope, custom)) {
         return {
-          ok: true,
+          status: 'session',
           message: `${sticker.label} added for this session. Your browser didn't let Kalotyp save it for next time.`,
         };
       }
-      return { ok: true, message: `${sticker.label} added to your stickers.` };
+      return { status: 'saved', message: `${sticker.label} added to your stickers.` };
     },
     remove(sticker) {
       custom = custom.filter((s) => s.id !== sticker.id);

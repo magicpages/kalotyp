@@ -172,8 +172,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  /* 24 px: the WCAG 2.2 minimum target size. */
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 1px solid var(--kalotyp-border);
   border-radius: 999px;
@@ -197,6 +198,16 @@
   color: var(--kalotyp-muted);
   font-size: 12px;
   line-height: 1.4;
+}
+
+/* Upload problems, shown in the panel; screen readers also get them announced. */
+.kalotyp-sticker-notice {
+  margin: 0;
+  max-width: 320px;
+  color: rgb(var(--color-foreground));
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
 }
 
 .kalotyp-sticker-selection {

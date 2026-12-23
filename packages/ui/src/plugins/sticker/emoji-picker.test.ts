@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EMOJI_GROUPS } from './emoji-data.js';
 import { buildEmojiPicker } from './emoji-picker.js';
 
@@ -114,6 +114,38 @@ describe('emoji picker', () => {
     const close = host.querySelector<HTMLButtonElement>('.kalotyp-sticker-emoji-close');
     close?.click();
     expect(getClosed()).toBe(1);
+  });
+
+  it('Esc inside the picker closes it without reaching the editor', () => {
+    const { host, picker, getClosed } = setup();
+    picker.show();
+    let reachedDocument = false;
+    const onDocKey = (): void => {
+      reachedDocument = true;
+    };
+    document.addEventListener('keydown', onDocKey);
+    const search = host.querySelector<HTMLInputElement>('.kalotyp-sticker-emoji-search-input');
+    search?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.removeEventListener('keydown', onDocKey);
+    expect(getClosed()).toBe(1);
+    expect(reachedDocument).toBe(false);
+  });
+
+  it('focuses the search box on open, but a category on touch screens (no on-screen keyboard)', async () => {
+    const { host, picker } = setup();
+    picker.show();
+    await vi.waitFor(() =>
+      expect(document.activeElement?.classList.contains('kalotyp-sticker-emoji-search-input')).toBe(
+        true,
+      ),
+    );
+    picker.hide();
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
+    picker.show();
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(host.querySelector('.kalotyp-sticker-emoji-tab')),
+    );
+    vi.unstubAllGlobals();
   });
 
   it('show() reveals the popover and hide() conceals it', () => {

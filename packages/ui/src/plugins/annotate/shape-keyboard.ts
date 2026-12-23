@@ -28,7 +28,11 @@ export function attachShapeKeyboard(options: ShapeKeyboardOptions): () => void {
   const onKeyDown = (event: KeyboardEvent): void => {
     // `event.target` is an EventTarget; keydown on `document` always comes
     // from an Element (or the document itself, which isEditableTarget rejects).
-    if (isEditableTarget(event.target instanceof Element ? event.target : null)) return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (isEditableTarget(target)) return;
+    // Popovers that handle their own keys (the emoji picker's grid uses the
+    // arrows, Esc closes it) opt out of the canvas shortcuts.
+    if (target?.closest('[data-kalotyp-own-keys]')) return;
     const state = store.get();
     if (event.key === 'Escape') {
       // With a selection, Esc deselects and stops the editor-level

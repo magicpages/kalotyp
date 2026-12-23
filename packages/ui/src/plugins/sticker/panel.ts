@@ -45,6 +45,10 @@ export interface StickerPanel {
   refresh(): void;
   setCanDelete(canDelete: boolean): void;
   setBusy(busy: boolean): void;
+  /** Show an upload problem under the tiles; `null` clears it. */
+  setNotice(message: string | null): void;
+  /** Return focus to the "Choose emoji" tile (after the picker closes). */
+  focusEmojiTile(): void;
 }
 
 export function buildStickerPanel(options: StickerPanelOptions): StickerPanel {
@@ -71,6 +75,7 @@ export function buildStickerPanel(options: StickerPanelOptions): StickerPanel {
     button.addEventListener('click', () => {
       if (activeSet === set.id) return;
       activeSet = set.id;
+      setNotice(null);
       options.onSetChange(set.id);
       render();
     });
@@ -140,10 +145,24 @@ export function buildStickerPanel(options: StickerPanelOptions): StickerPanel {
   deleteButton.innerHTML = `${icon('delete')}<span>Delete</span>`;
   deleteButton.setAttribute('aria-label', 'Delete selected sticker');
   deleteButton.disabled = true;
-  deleteButton.addEventListener('click', () => options.onDeleteSelected());
+  deleteButton.addEventListener('click', () => {
+    options.onDeleteSelected();
+    // The button disables itself once nothing is selected; move focus to the
+    // tiles so it isn't left on a disabled control.
+    if (deleteButton.disabled) strip.querySelector('button')?.focus();
+  });
   selectionRow.append(options.coordInputs, deleteButton);
 
-  container.append(header, strip, selectionRow, fileInput);
+  const notice = document.createElement('p');
+  notice.className = 'kalotyp-sticker-notice';
+  notice.hidden = true;
+
+  container.append(header, strip, notice, selectionRow, fileInput);
+
+  function setNotice(message: string | null): void {
+    notice.textContent = message ?? '';
+    notice.hidden = message === null;
+  }
 
   function render(): void {
     for (const [id, button] of setButtons) {
@@ -199,9 +218,20 @@ export function buildStickerPanel(options: StickerPanelOptions): StickerPanel {
     remove.className = 'kalotyp-sticker-remove';
     remove.innerHTML = icon('close', { width: 12, height: 12 });
     remove.setAttribute('aria-label', `Remove ${sticker.label} from your stickers`);
-    remove.addEventListener('click', () => options.onRemoveCustom(sticker));
+    remove.addEventListener('click', () => {
+      const index = removeButtons().indexOf(remove);
+      options.onRemoveCustom(sticker);
+      // The strip re-rendered without this tile: focus the tile that took its
+      // place (or the new last one), or the Upload tile once the library is empty.
+      const remaining = removeButtons();
+      (remaining[Math.min(index, remaining.length - 1)] ?? uploadButton).focus();
+    });
     wrapper.append(stickerTile(sticker), remove);
     return wrapper;
+  }
+
+  function removeButtons(): HTMLButtonElement[] {
+    return Array.from(strip.querySelectorAll<HTMLButtonElement>('.kalotyp-sticker-remove'));
   }
 
   render();
@@ -215,6 +245,10 @@ export function buildStickerPanel(options: StickerPanelOptions): StickerPanel {
     setBusy(busy) {
       uploadButton.disabled = busy;
       uploadButton.setAttribute('aria-busy', String(busy));
+    },
+    setNotice,
+    focusEmojiTile() {
+      if (emojiButton.isConnected) emojiButton.focus();
     },
   };
 }

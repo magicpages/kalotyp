@@ -59,6 +59,9 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', 'Emoji picker');
   root.hidden = true;
+  // Keys pressed inside the picker are the picker's: the canvas shortcuts
+  // (nudge, delete, Esc-to-deselect) skip events from this subtree.
+  root.dataset.kalotypOwnKeys = '';
 
   // ----- Header: title + close -----
   const header = document.createElement('div');
@@ -241,6 +244,14 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
   }
 
   const onSearchInput = (): void => runSearch(searchInput.value);
+  // Esc closes the picker only. Stopping propagation keeps it from reaching
+  // the editor's document-level Esc-to-close handler.
+  const onRootKeyDown = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    options.onClose();
+  };
   // Keep the wheel inside the picker: the grid scrolls natively, but the event
   // must not reach the editor's stage zoom handler (which would zoom the image
   // instead). The stage listener is in the bubble phase, so stopping
@@ -248,6 +259,7 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
   const onWheel = (event: WheelEvent): void => event.stopPropagation();
   searchInput.addEventListener('input', onSearchInput);
   grid.addEventListener('keydown', onGridKeyDown);
+  root.addEventListener('keydown', onRootKeyDown);
   root.addEventListener('wheel', onWheel);
 
   setActiveGroup(0);
@@ -260,8 +272,14 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
     show(): void {
       open = true;
       root.hidden = false;
-      // Defer focus so the show-time layout settles first.
-      requestAnimationFrame(() => searchInput.focus());
+      // Defer focus so the show-time layout settles first. On touch screens
+      // focusing the search box would pop the on-screen keyboard over the
+      // grid, so focus the active category instead.
+      requestAnimationFrame(() => {
+        const coarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+        if (coarse) (tabButtons[activeGroupIndex] ?? searchInput).focus();
+        else searchInput.focus();
+      });
     },
     hide(): void {
       open = false;
@@ -270,6 +288,7 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
     destroy(): void {
       searchInput.removeEventListener('input', onSearchInput);
       grid.removeEventListener('keydown', onGridKeyDown);
+      root.removeEventListener('keydown', onRootKeyDown);
       root.removeEventListener('wheel', onWheel);
       root.remove();
     },

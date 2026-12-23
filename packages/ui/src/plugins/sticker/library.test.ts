@@ -52,7 +52,7 @@ describe('sticker library uploads', () => {
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><rect width="20" height="10"/></svg>',
       ),
     );
-    expect(result).toEqual({ ok: true, message: 'logo added to your stickers.' });
+    expect(result).toEqual({ status: 'saved', message: 'logo added to your stickers.' });
     expect(library.stickersFor('custom', 'black').map((s) => s.label)).toEqual(['logo']);
     expect(createStickerLibrary('site-a').stickersFor('custom', 'black')).toHaveLength(1);
   });
@@ -65,7 +65,7 @@ describe('sticker library uploads', () => {
     const result = await library.upload(
       SVG_FILE('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>'),
     );
-    expect(result.ok).toBe(true);
+    expect(result.status).toBe('session');
     expect(result.message).toContain('for this session');
     expect(library.stickersFor('custom', 'black')).toHaveLength(1);
   });
@@ -80,7 +80,7 @@ describe('sticker library uploads', () => {
       SVG_FILE('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>'),
     );
     expect(result).toEqual({
-      ok: false,
+      status: 'refused',
       message: 'Your sticker library is full. Remove a sticker to add another.',
     });
   });
@@ -118,6 +118,16 @@ describe('svgAsset', () => {
       width: 1024,
       height: 512,
     });
+  });
+
+  it('adds the SVG namespace when the file leaves out xmlns, so an <img> can draw it', () => {
+    const asset = svgAsset('<svg viewBox="0 0 10 10"><circle cx="5" cy="5" r="5"/></svg>');
+    const markup = decodeURIComponent(
+      asset.src.replace(/^data:image\/svg\+xml;charset=utf-8,/, ''),
+    );
+    const root = new DOMParser().parseFromString(markup, 'image/svg+xml').documentElement;
+    expect(root.namespaceURI).toBe('http://www.w3.org/2000/svg');
+    expect(root.firstElementChild?.namespaceURI).toBe('http://www.w3.org/2000/svg');
   });
 
   it('rejects an SVG with no usable size or markup that is not SVG', () => {

@@ -41,17 +41,15 @@ interface ProcessedAsset {
   readonly height: number;
 }
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
 /**
  * Normalise SVG markup: drop `<script>` and `<foreignObject>` (an `<img>`
  * never runs scripts, but some engines taint the canvas for foreignObject),
  * and give the root an explicit width/height so every engine can draw it.
  */
 export function svgAsset(markup: string): ProcessedAsset {
-  const doc = new DOMParser().parseFromString(markup, 'image/svg+xml');
-  const root = doc.documentElement;
-  if (root.nodeName !== 'svg' || doc.getElementsByTagName('parsererror').length > 0) {
-    throw new StickerUploadError('That SVG file could not be read.');
-  }
+  const root = parseSvgRoot(markup);
   for (const el of Array.from(root.querySelectorAll('script, foreignObject'))) el.remove();
 
   const size = svgIntrinsicSize(root);
@@ -67,6 +65,30 @@ export function svgAsset(markup: string): ProcessedAsset {
   root.setAttribute('width', String(width));
   root.setAttribute('height', String(height));
   return { src: svgDataUrl(new XMLSerializer().serializeToString(root)), width, height };
+}
+
+/**
+ * Parse markup to an `<svg>` root in the SVG namespace. Hand-written files
+ * often omit `xmlns`; parsed as XML that gives a plain element an `<img>`
+ * refuses to draw, so the namespace is added and the markup parsed again.
+ */
+function parseSvgRoot(markup: string): Element {
+  const parse = (text: string): Element | null => {
+    const doc = new DOMParser().parseFromString(text, 'image/svg+xml');
+    const root = doc.documentElement;
+    if (root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length > 0) {
+      return null;
+    }
+    return root;
+  };
+  let root = parse(markup);
+  if (root && root.namespaceURI !== SVG_NS) {
+    root = parse(markup.replace(/<svg\b/, `<svg xmlns="${SVG_NS}"`));
+  }
+  if (!root || root.namespaceURI !== SVG_NS) {
+    throw new StickerUploadError('That SVG file could not be read.');
+  }
+  return root;
 }
 
 function svgIntrinsicSize(root: Element): { width: number; height: number } | null {

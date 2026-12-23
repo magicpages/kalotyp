@@ -16,6 +16,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { euLabelStickers } from './assets.js';
 import { createStickerLibrary } from './library.js';
+import { saveCustomStickers } from './library-storage.js';
 import { mountStickerUtility } from './mount.js';
 
 class StubResizeObserver {
@@ -135,6 +136,8 @@ describe('sticker mount', () => {
     expect(shape.y + shape.size / 2).toBeCloseTo(450, 0);
     expect(onCommit).toHaveBeenCalledTimes(1);
     expect(picker?.hidden).toBe(true);
+    // Focus comes back to the strip instead of vanishing with the picker.
+    expect(document.activeElement?.classList.contains('kalotyp-sticker-choose-emoji')).toBe(true);
 
     // The strip's tile reopens it for the next emoji.
     utilHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-choose-emoji')?.click();
@@ -146,5 +149,65 @@ describe('sticker mount', () => {
     utilHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-set[data-set="custom"]')?.click();
     expect(utilHost.querySelector('.kalotyp-sticker-upload')).toBeTruthy();
     expect(utilHost.querySelector('.kalotyp-sticker-hint')).toBeTruthy();
+  });
+
+  it('leaves the selected sticker alone while arrow keys move through the emoji grid', () => {
+    const { store } = mount();
+    tile('AI').click();
+    const before = store.get().shapes[0];
+    utilHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-set[data-set="emoji"]')?.click();
+    const cell = stageHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-emoji-cell');
+    cell?.focus();
+    cell?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    cell?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
+    expect(store.get().shapes[0]).toBe(before);
+  });
+
+  it('shows a failed upload in the panel, not only to screen readers', async () => {
+    mount();
+    utilHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-set[data-set="custom"]')?.click();
+    const input = utilHost.querySelector<HTMLInputElement>('input[type="file"]');
+    if (!input) throw new Error('no file input');
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File(['nope'], 'broken.svg', { type: 'image/svg+xml' })],
+    });
+    input.dispatchEvent(new Event('change'));
+    const notice = utilHost.querySelector<HTMLElement>('.kalotyp-sticker-notice');
+    await vi.waitFor(() => expect(notice?.hidden).toBe(false));
+    expect(notice?.textContent).toBe('That SVG file could not be read.');
+
+    // Switching sets clears it.
+    utilHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-set[data-set="eu"]')?.click();
+    expect(notice?.hidden).toBe(true);
+  });
+
+  it('moves focus to the neighbouring tile after removing an upload', () => {
+    saveCustomStickers('test-site', [
+      { id: 'a', label: 'Alpha', src: 'data:image/png;base64,AAAA', width: 1, height: 1 },
+      { id: 'b', label: 'Beta', src: 'data:image/png;base64,AAAA', width: 1, height: 1 },
+    ]);
+    mount();
+    utilHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-set[data-set="custom"]')?.click();
+    const removeAlpha = utilHost.querySelector<HTMLButtonElement>(
+      'button[aria-label="Remove Alpha from your stickers"]',
+    );
+    removeAlpha?.click();
+    expect(document.activeElement?.getAttribute('aria-label')).toBe(
+      'Remove Beta from your stickers',
+    );
+    const removeBeta = document.activeElement;
+    if (removeBeta instanceof HTMLButtonElement) removeBeta.click();
+    expect(document.activeElement?.classList.contains('kalotyp-sticker-upload')).toBe(true);
+  });
+
+  it('moves focus off the Delete button once the selection is gone', () => {
+    mount();
+    tile('AI').click();
+    const deleteButton = utilHost.querySelector<HTMLButtonElement>('.kalotyp-annotate-delete');
+    deleteButton?.focus();
+    deleteButton?.click();
+    expect(deleteButton?.disabled).toBe(true);
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Add AI sticker');
   });
 });

@@ -1,5 +1,16 @@
 # @magicpages/kalotyp-core
 
+## 0.3.0
+
+### Minor Changes
+
+- f9cfc8e: Add a Sticker tab. It ships the EU labelling icons for AI-generated content ("AI", "AI generated", "AI modified") in black, white and 50% transparent variants. The emoji picker moves here from the Annotate tab. You can also upload your own logos and images (PNG, JPEG, WebP, GIF or SVG); the editor keeps them in a per-site library in your browser. Stickers and emoji can be moved, resized without distortion, rotated, nudged with the arrow keys and undone like any other edit.
+- f5fd9e7: Save as WebP in Safari. Safari's canvas can't write WebP, so the editor now encodes it with the browser's own VP8 video encoder (WebCodecs) and wraps the frame in a WebP file itself. Transparency is kept. Chrome, Edge and Firefox keep using their canvas encoder. Nothing is downloaded and no request leaves the browser. Images wider or taller than the video encoder allows (16383 px in Safari) are saved as PNG instead.
+
+### Patch Changes
+
+- c5c2c52: Flipping an image no longer mirrors the stickers, emoji and text you placed before the flip. They move to the mirrored spot and stay readable, both in the Flip tab preview and in the saved image.
+
 ## 0.2.6
 
 ### Patch Changes

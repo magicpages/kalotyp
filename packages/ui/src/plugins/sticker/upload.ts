@@ -91,7 +91,19 @@ function parseSvgRoot(markup: string): Element {
   return root;
 }
 
+/**
+ * The root's own width/height define its viewport, so they win when both are
+ * plain lengths: with `preserveAspectRatio="none"` the viewBox ratio can
+ * differ, and sizing by it would stretch the artwork. The viewBox size is the
+ * fallback (percentages and other units have no intrinsic size).
+ */
 function svgIntrinsicSize(root: Element): { width: number; height: number } | null {
+  const pxOnly = (v: string | null): boolean => v !== null && /^\s*[\d.]+(px)?\s*$/.test(v);
+  if (pxOnly(root.getAttribute('width')) && pxOnly(root.getAttribute('height'))) {
+    const width = Number.parseFloat(root.getAttribute('width') ?? '');
+    const height = Number.parseFloat(root.getAttribute('height') ?? '');
+    if (width > 0 && height > 0) return { width, height };
+  }
   const viewBox = root
     .getAttribute('viewBox')
     ?.trim()
@@ -100,13 +112,6 @@ function svgIntrinsicSize(root: Element): { width: number; height: number } | nu
   if (viewBox && viewBox.length === 4) {
     const [, , w = 0, h = 0] = viewBox;
     if (w > 0 && h > 0) return { width: w, height: h };
-  }
-  // Plain numbers or px only; percentages and other units have no intrinsic size.
-  const width = Number.parseFloat(root.getAttribute('width') ?? '');
-  const height = Number.parseFloat(root.getAttribute('height') ?? '');
-  const pxOnly = (v: string | null): boolean => v !== null && /^\s*[\d.]+(px)?\s*$/.test(v);
-  if (pxOnly(root.getAttribute('width')) && pxOnly(root.getAttribute('height'))) {
-    if (width > 0 && height > 0) return { width, height };
   }
   return null;
 }

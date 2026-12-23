@@ -187,17 +187,20 @@ export function mountStickerUtility(options: MountStickerOptions): MountStickerH
       panel.setBusy(true);
       panel.setNotice(null);
       void library.upload(file).then((result) => {
+        // The library notifies the panel on screen (see `subscribe` below);
+        // if the user left the tab meanwhile, this panel is gone and only the
+        // announcement still matters.
+        announce(result.message);
+        if (disposed) return;
         panel.setBusy(false);
-        panel.refresh();
         // Problems stay on screen; a plain success only needs the announcement.
         panel.setNotice(result.status === 'saved' ? null : result.message);
-        announce(result.message);
       });
     },
     onRemoveCustom: (sticker) => {
-      const message = library.remove(sticker);
-      panel.refresh();
-      announce(message);
+      const result = library.remove(sticker);
+      panel.setNotice(result.status === 'saved' ? null : result.message);
+      announce(result.message);
     },
     onDeleteSelected: () => {
       const id = store.get().selectedId;
@@ -214,6 +217,8 @@ export function mountStickerUtility(options: MountStickerOptions): MountStickerH
       library.variant = variant;
     },
   });
+  let disposed = false;
+  const unsubscribeLibrary = library.subscribe(() => panel.refresh());
   utilHost.appendChild(panel.container);
   panel.setCanDelete(store.get().selectedId !== null);
   coordInputs.updateForShape(selectedShapeOf(store.get()));
@@ -260,6 +265,8 @@ export function mountStickerUtility(options: MountStickerOptions): MountStickerH
 
   return {
     destroy() {
+      disposed = true;
+      unsubscribeLibrary();
       detachKeyboard();
       stopStickerWatch();
       removeHitDrag();

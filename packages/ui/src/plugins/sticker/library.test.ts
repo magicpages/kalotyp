@@ -92,8 +92,65 @@ describe('sticker library uploads', () => {
     );
     const [sticker] = library.stickersFor('custom', 'black');
     if (!sticker) throw new Error('upload missing');
-    expect(library.remove(sticker)).toBe('logo removed from your stickers.');
+    expect(library.remove(sticker)).toEqual({
+      status: 'saved',
+      message: 'logo removed from your stickers.',
+    });
     expect(loadCustomStickers('site-a')).toEqual([]);
+  });
+
+  it('hides a sticker for the session when storage refuses the removal', async () => {
+    const library = createStickerLibrary('site-a');
+    await library.upload(
+      SVG_FILE('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>'),
+    );
+    const [sticker] = library.stickersFor('custom', 'black');
+    if (!sticker) throw new Error('upload missing');
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('full', 'QuotaExceededError');
+    });
+    vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+      throw new DOMException('denied', 'SecurityError');
+    });
+    const result = library.remove(sticker);
+    expect(result.status).toBe('session');
+    expect(result.message).toContain('for this session');
+    expect(library.stickersFor('custom', 'black')).toEqual([]);
+    expect(loadCustomStickers('site-a')).toHaveLength(1);
+  });
+
+  it('keeps uploads and removals made by another editor on the same site', async () => {
+    const first = createStickerLibrary('site-a');
+    const second = createStickerLibrary('site-a');
+    await first.upload(SVG_FILE('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>'));
+    await second.upload(
+      SVG_FILE('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>', 'badge.svg'),
+    );
+    expect(loadCustomStickers('site-a').map((s) => s.label)).toEqual(['logo', 'badge']);
+    expect(first.stickersFor('custom', 'black').map((s) => s.label)).toEqual(['logo', 'badge']);
+
+    const [logo] = first.stickersFor('custom', 'black');
+    if (!logo) throw new Error('upload missing');
+    first.remove(logo);
+    await second.upload(
+      SVG_FILE('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>', 'seal.svg'),
+    );
+    expect(loadCustomStickers('site-a').map((s) => s.label)).toEqual(['badge', 'seal']);
+  });
+
+  it('tells subscribers when "Yours" changes, until they unsubscribe', async () => {
+    const library = createStickerLibrary('site-a');
+    const listener = vi.fn();
+    const stop = library.subscribe(listener);
+    await library.upload(
+      SVG_FILE('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>'),
+    );
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
+    await library.upload(
+      SVG_FILE('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>', 'badge.svg'),
+    );
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -118,6 +175,17 @@ describe('svgAsset', () => {
       width: 1024,
       height: 512,
     });
+  });
+
+  it('sizes by the root width/height before the viewBox, keeping the viewBox as is', () => {
+    const asset = svgAsset(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 200 100" preserveAspectRatio="none"/>',
+    );
+    expect(asset).toMatchObject({ width: 1024, height: 1024 });
+    const markup = decodeURIComponent(
+      asset.src.replace(/^data:image\/svg\+xml;charset=utf-8,/, ''),
+    );
+    expect(markup).toContain('viewBox="0 0 200 100"');
   });
 
   it('adds the SVG namespace when the file leaves out xmlns, so an <img> can draw it', () => {

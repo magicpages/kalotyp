@@ -52,6 +52,13 @@ export interface UtilityContext {
    * the editor's gesture detector owns mutation.
    */
   readonly viewport: ViewportController;
+  /**
+   * Renders the image the host will produce if the user commits `state` from
+   * this tab, for hosts that don't simply bake `state` on top of `source`
+   * (the Ghost editor moves a flip in front of stickers and text so they stay
+   * readable). Resolves `null` when baking `state` on `source` is accurate.
+   */
+  readonly previewCommit?: (state: object) => Promise<SourceImage | null>;
 }
 
 export interface UtilityPlugin<TState extends object> {

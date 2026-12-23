@@ -19,6 +19,12 @@ export interface MountFlipOptions {
   readonly store: Store<FlipState>;
   readonly viewport?: ViewportController;
   readonly onCommit?: () => void;
+  /**
+   * The image a commit of a flip state produces, when it differs from
+   * mirroring `source` (text, emoji and stickers stay readable). `null` means
+   * mirroring `source` is accurate.
+   */
+  readonly previewCommit?: (state: FlipState) => Promise<SourceImage | null>;
 }
 
 export interface MountFlipHandle {
@@ -44,6 +50,32 @@ export function mountFlipUtility(options: MountFlipOptions): MountFlipHandle {
   });
   utilHost.appendChild(panel.container);
 
+  // Exact previews per flip state, filled in as `previewCommit` resolves.
+  // Until one arrives the tab mirrors `source`, which differs only in how
+  // text, emoji and stickers read.
+  const exactPreviews = new Map<string, SourceImage | null>();
+  const pendingPreviews = new Set<string>();
+  let destroyed = false;
+  const keyOf = (state: FlipState): string => `${state.horizontal}|${state.vertical}`;
+
+  function requestExactPreview(state: FlipState): void {
+    const key = keyOf(state);
+    if (!options.previewCommit || exactPreviews.has(key) || pendingPreviews.has(key)) return;
+    pendingPreviews.add(key);
+    options.previewCommit(state).then(
+      (image) => {
+        pendingPreviews.delete(key);
+        exactPreviews.set(key, image);
+        if (!destroyed && keyOf(store.get()) === key) paint();
+      },
+      () => {
+        // Keep mirroring `source`; Save reports a real failure.
+        pendingPreviews.delete(key);
+        exactPreviews.set(key, null);
+      },
+    );
+  }
+
   function paint(): void {
     const v = previewViewportFor(
       preview.container,
@@ -52,8 +84,13 @@ export function mountFlipUtility(options: MountFlipOptions): MountFlipHandle {
     );
     if (!v) return;
     const state = store.get();
+    const exact = exactPreviews.get(keyOf(state));
     paintPreview(preview.canvas, v.stageWidth, v.stageHeight, (ctx) => {
       const display = v.viewport.displayRect;
+      if (exact) {
+        ctx.drawImage(exact.bitmap, display.x, display.y, display.width, display.height);
+        return;
+      }
       const sx = state.horizontal ? -1 : 1;
       const sy = state.vertical ? -1 : 1;
       // Anchor on display centre so the image stays letterboxed in place, just mirrored.
@@ -77,6 +114,7 @@ export function mountFlipUtility(options: MountFlipOptions): MountFlipHandle {
   }
 
   syncPanel(store.get());
+  requestExactPreview(store.get());
   paint();
 
   const resizeObserver = new ResizeObserver(() => paint());
@@ -95,6 +133,7 @@ export function mountFlipUtility(options: MountFlipOptions): MountFlipHandle {
   let rafScheduled = false;
   const unsubscribe = store.subscribe((next) => {
     syncPanel(next);
+    requestExactPreview(next);
     if (rafScheduled) return;
     rafScheduled = true;
     requestAnimationFrame(() => {
@@ -105,6 +144,7 @@ export function mountFlipUtility(options: MountFlipOptions): MountFlipHandle {
 
   return {
     destroy() {
+      destroyed = true;
       unsubscribe();
       unsubscribeViewport?.();
       resizeObserver.disconnect();

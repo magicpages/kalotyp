@@ -40,11 +40,12 @@ export function attachPointerDrag(
   factory: (start: PointerEvent) => DragHandlers | null,
 ): () => void {
   const onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0) return;
+    // A second finger is a pinch, never a second drag.
+    if (event.button !== 0 || event.isPrimary === false) return;
     const handlers = factory(event);
     if (!handlers) return;
+    // Left to bubble: the stage counts pointers to recognise a pinch.
     event.preventDefault();
-    event.stopPropagation();
 
     try {
       element.setPointerCapture(event.pointerId);
@@ -103,6 +104,7 @@ export function attachPointerDrag(
     };
 
     const finish = (committed: boolean): void => {
+      window.removeEventListener('pointerdown', onOtherPointer, true);
       element.removeEventListener('pointermove', onPointerMove);
       element.removeEventListener('pointerup', onPointerUp);
       element.removeEventListener('pointercancel', onPointerCancel);
@@ -131,6 +133,11 @@ export function attachPointerDrag(
       finish(false);
     };
 
+    const onOtherPointer = (otherEvent: PointerEvent): void => {
+      if (otherEvent.pointerId !== event.pointerId) finish(false);
+    };
+
+    window.addEventListener('pointerdown', onOtherPointer, true);
     element.addEventListener('pointermove', onPointerMove);
     element.addEventListener('pointerup', onPointerUp);
     element.addEventListener('pointercancel', onPointerCancel);

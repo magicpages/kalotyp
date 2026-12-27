@@ -119,3 +119,29 @@ describe('resizeRectFromHandle — exhaustive handle coverage', () => {
     expect(r.y + r.height).toBeLessThanOrEqual(1000.0001);
   });
 });
+
+describe('resizeRectFromHandle — edge handles with a fixed shape', () => {
+  const locked = { bounds, aspectRatio: 1 };
+
+  it('grows outward, spreading the other sides evenly', () => {
+    const r = resizeRectFromHandle(startRect, 'r', { x: 700, y: 400 }, locked);
+    expect(r).toEqual({ x: 200, y: 150, width: 500, height: 500 });
+  });
+
+  it('shrinks inward, keeping the opposite side in place', () => {
+    const r = resizeRectFromHandle(startRect, 't', { x: 400, y: 400 }, locked);
+    expect(r).toEqual({ x: 300, y: 400, width: 200, height: 200 });
+  });
+
+  it.each(['l', 'r', 't', 'b'] as const)(
+    '%s stops at the bounds with its shape intact',
+    (handle) => {
+      const far = { l: -900, r: 1900, t: -900, b: 1900 }[handle];
+      const r = resizeRectFromHandle(startRect, handle, { x: far, y: far }, locked);
+      expect(r.width).toBeCloseTo(r.height, 6);
+      expect(Math.min(r.x, r.y)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(r.x + r.width, r.y + r.height)).toBeLessThanOrEqual(1000);
+      expect(r.width).toBeGreaterThan(400);
+    },
+  );
+});

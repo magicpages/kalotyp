@@ -85,13 +85,40 @@ export function resizeRectFromHandle(
   resized = clampRectInside(resized, options.bounds);
 
   if (options.aspectRatio !== undefined && options.aspectRatio > 0) {
+    if (handle === 'l' || handle === 'r' || handle === 't' || handle === 'b') {
+      return resizeEdgeWithRatio(rect, resized, handle, options.aspectRatio, options.bounds);
+    }
     resized = applyAspectRatio(resized, options.aspectRatio, anchorFor(handle), options.bounds);
   }
 
   return resized;
 }
 
-function anchorFor(handle: HandleDirection): AspectAnchor {
+/** The dragged side sets the size; the other sides move evenly, as far as the bounds allow. */
+function resizeEdgeWithRatio(
+  before: Rect,
+  dragged: Rect,
+  handle: EdgeHandle,
+  ratio: number,
+  bounds: Rect,
+): Rect {
+  const cx = before.x + before.width / 2;
+  const cy = before.y + before.height / 2;
+  if (handle === 'l' || handle === 'r') {
+    const room = 2 * Math.min(cy - bounds.y, bounds.y + bounds.height - cy);
+    const height = Math.min(dragged.width / ratio, room);
+    const width = height * ratio;
+    const x = handle === 'l' ? dragged.x + dragged.width - width : dragged.x;
+    return { x, y: cy - height / 2, width, height };
+  }
+  const room = 2 * Math.min(cx - bounds.x, bounds.x + bounds.width - cx);
+  const width = Math.min(dragged.height * ratio, room);
+  const height = width / ratio;
+  const y = handle === 't' ? dragged.y + dragged.height - height : dragged.y;
+  return { x: cx - width / 2, y, width, height };
+}
+
+function anchorFor(handle: CornerHandle): AspectAnchor {
   switch (handle) {
     case 'tl':
       return 'br';
@@ -100,14 +127,6 @@ function anchorFor(handle: HandleDirection): AspectAnchor {
     case 'bl':
       return 'tr';
     case 'br':
-      return 'tl';
-    case 't':
-      return 'bl';
-    case 'b':
-      return 'tl';
-    case 'l':
-      return 'tr';
-    case 'r':
       return 'tl';
   }
 }

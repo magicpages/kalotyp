@@ -26,8 +26,8 @@ import {
   type Viewport,
   type ViewportController,
 } from '@magicpages/kalotyp-core';
+import { attachPointerDrag, clientToElement } from '../../dom/pointer-drag.js';
 import { buildCoordInputs } from '../annotate/coord-inputs.js';
-import { attachPointerDrag, clientToElement } from '../annotate/pointer-drag.js';
 import { paintImageLayer, paintShapesLayer } from '../annotate/render.js';
 import { buildSelectionLayer, selectedShapeOf } from '../annotate/selection.js';
 import { attachShapeKeyboard } from '../annotate/shape-keyboard.js';

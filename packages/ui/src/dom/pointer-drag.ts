@@ -1,18 +1,8 @@
 /**
- * Pointer-drag helper. Same shape as the crop plugin's
- * `attachPointerDrag` (interaction.ts), kept local here so the
- * annotation tool gestures can layer their own per-gesture state on
- * top without coupling to the crop module.
- *
- * The factory is invoked on `pointerdown`. It must return a
- * `DragHandlers` object whose three callbacks describe the gesture's
- * lifecycle: `onMove(point)` per coalesced animation frame,
- * `onCommit()` once on `pointerup` (after a final drained move), and
- * `onCancel()` once on `pointercancel`.
- *
- * The factory may return `null` to refuse the gesture — useful when
- * a hit-area pointerdown only sometimes starts a drag (e.g. the
- * select tool doesn't drag if no shape is under the pointer).
+ * One pointer dragged across an element. `factory` runs on press and returns what the
+ * drag does, or `null` to leave the press alone. Moves come at most once a frame, and
+ * the last one always lands before `onCommit`. A second finger cancels the drag, so a
+ * pinch never leaves a half-made edit behind.
  */
 
 /**
@@ -39,6 +29,7 @@ export function attachPointerDrag(
   element: HTMLElement,
   factory: (start: PointerEvent) => DragHandlers | null,
 ): () => void {
+  let abandon: (() => void) | undefined;
   const onPointerDown = (event: PointerEvent): void => {
     // A second finger is a pinch, never a second drag.
     if (event.button !== 0 || event.isPrimary === false) return;
@@ -46,6 +37,9 @@ export function attachPointerDrag(
     if (!handlers) return;
     // Left to bubble: the stage counts pointers to recognise a pinch.
     event.preventDefault();
+    // The prevented default would have moved focus here; without it the arrow keys
+    // would still go to the button pressed before.
+    element.closest<HTMLElement>('.kalotyp-stage')?.focus({ preventScroll: true });
 
     try {
       element.setPointerCapture(event.pointerId);
@@ -103,7 +97,9 @@ export function attachPointerDrag(
       schedule({ clientX: x, clientY: y, shiftKey: keyEvent.shiftKey });
     };
 
-    const finish = (committed: boolean): void => {
+    const stopListening = (): void => {
+      abandon = undefined;
+      pendingPoint = undefined;
       window.removeEventListener('pointerdown', onOtherPointer, true);
       element.removeEventListener('pointermove', onPointerMove);
       element.removeEventListener('pointerup', onPointerUp);
@@ -115,11 +111,12 @@ export function attachPointerDrag(
       } catch {
         // Already released or never captured; nothing to do.
       }
-      if (pendingPoint) {
-        const final = pendingPoint;
-        pendingPoint = undefined;
-        handlers.onMove(final);
-      }
+    };
+
+    const finish = (committed: boolean): void => {
+      const final = pendingPoint;
+      stopListening();
+      if (final) handlers.onMove(final);
       if (committed) handlers.onCommit();
       else handlers.onCancel();
     };
@@ -137,6 +134,7 @@ export function attachPointerDrag(
       if (otherEvent.pointerId !== event.pointerId) finish(false);
     };
 
+    abandon = stopListening;
     window.addEventListener('pointerdown', onOtherPointer, true);
     element.addEventListener('pointermove', onPointerMove);
     element.addEventListener('pointerup', onPointerUp);
@@ -146,7 +144,10 @@ export function attachPointerDrag(
   };
 
   element.addEventListener('pointerdown', onPointerDown);
-  return () => element.removeEventListener('pointerdown', onPointerDown);
+  return () => {
+    abandon?.();
+    element.removeEventListener('pointerdown', onPointerDown);
+  };
 }
 
 /** Convert a client-space point to the bounding-rect-local coords of `element`. */

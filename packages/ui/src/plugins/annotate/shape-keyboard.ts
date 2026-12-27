@@ -64,6 +64,8 @@ export function attachShapeKeyboard(options: ShapeKeyboardOptions): () => void {
       if (!selected) return;
       // Leave Ctrl/Alt/Meta + Arrow to the OS and browser.
       if (event.ctrlKey || event.altKey || event.metaKey) return;
+      // There the arrows move between tools.
+      if (target?.closest('[role="tablist"]')) return;
       const step = event.shiftKey ? 10 : 1;
       const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
       const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;

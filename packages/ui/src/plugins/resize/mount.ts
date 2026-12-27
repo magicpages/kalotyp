@@ -57,7 +57,7 @@ export function mountResizeUtility(options: MountResizeOptions): MountResizeHand
       commit();
     },
     onPercentChange: (pct) => {
-      store.set(setPercent(store.get(), pct));
+      store.set(setPercent(store.get(), pct, upstream));
       commit();
     },
     onLockChange: (locked) => {
@@ -81,8 +81,8 @@ export function mountResizeUtility(options: MountResizeOptions): MountResizeHand
     if (panel.widthInput.valueAsNumber !== out.width) panel.widthInput.value = String(out.width);
     if (panel.heightInput.valueAsNumber !== out.height)
       panel.heightInput.value = String(out.height);
-    const percent = (state.scaleX + state.scaleY) / 2;
-    const percentDisplay = Math.round(percent * 1000) / 10;
+    const scale = (out.width / upstream.width + out.height / upstream.height) / 2;
+    const percentDisplay = Math.round(scale * 1000) / 10;
     if (Number.parseFloat(panel.percentInput.value || '0') !== percentDisplay) {
       panel.percentInput.value = String(percentDisplay);
     }

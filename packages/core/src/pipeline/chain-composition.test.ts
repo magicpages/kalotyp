@@ -74,7 +74,7 @@ describe('canonical chain dimensions (crop → rotate → flip → resize)', () 
       },
       rotate: setFreeAngle(initialRotateState(), 45),
       flip: toggleFlip(initialFlipState(), 'horizontal'),
-      resize: setPercent(initialResizeState(), 50),
+      resize: setPercent(initialResizeState(), 50, { width: 1000, height: 1000 }),
     };
 
     expect(dimsAfterCrop(states.crop)).toEqual({ width: 800, height: 600 });
@@ -102,7 +102,7 @@ describe('canonical chain dimensions (crop → rotate → flip → resize)', () 
       },
       rotate: initialRotateState(),
       flip: initialFlipState(),
-      resize: setPercent(initialResizeState(), 33.3),
+      resize: setPercent(initialResizeState(), 33.3, { width: 1000, height: 1000 }),
     };
     expect(dimsThroughChain(states)).toEqual({ width: 333, height: 333 });
   });

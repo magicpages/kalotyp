@@ -146,6 +146,10 @@ const NAV_ORDER: readonly UtilityNavEntry[] = [
   { id: 'frame', label: 'Frame' },
 ];
 
+/** Past these, browsers hand out blank canvases instead of an error. */
+const MAX_SIDE = 16_384;
+const MAX_PIXELS = 120_000_000;
+
 interface PluginSlot<TState extends object> {
   readonly id: UtilityId;
   readonly plugin: UtilityPlugin<TState>;
@@ -647,6 +651,10 @@ async function initialiseSession(
 ): Promise<void> {
   const file = await dependencies.sourceToFile(options.src);
   const loaded = await dependencies.loadImage(file);
+  const { width, height } = loaded;
+  if (Math.max(width, height) > MAX_SIDE || width * height > MAX_PIXELS) {
+    throw new Error(`This picture is too large to edit here (${width} × ${height} pixels).`);
+  }
 
   const sourceImage: SourceImage = {
     bitmap: loaded.element,

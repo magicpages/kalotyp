@@ -265,6 +265,24 @@ describe('openDefaultEditor (Ghost contract)', () => {
     expect(handler.mock.calls[0]?.[0]).toMatchObject({ message: 'CORS blocked' });
   });
 
+  it.each([
+    [20_000, 1_000],
+    [12_000, 12_000],
+  ])('refuses a %i × %i picture, which would come out blank', async (width, height) => {
+    const deps = makeStubDeps({
+      loadImage: async () => ({ element: document.createElement('canvas'), width, height }),
+    });
+    const editor = openDefaultEditor({ src: 'https://cdn/huge.jpg' }, deps);
+    const handler = vi.fn();
+    editor.on('loaderror', handler);
+    await vi.waitFor(() => expect(handler).toHaveBeenCalledOnce());
+    expect(handler.mock.calls[0]?.[0]).toMatchObject({
+      message: `This picture is too large to edit here (${width} × ${height} pixels).`,
+    });
+    const save = document.querySelector<HTMLButtonElement>('.kalotyp-button-export');
+    expect(save?.disabled).toBe(true);
+  });
+
   it('honours willClose() === false to keep the editor open on close click', () => {
     const willClose = vi.fn(() => false);
     openDefaultEditor({ src: sourceFile, willClose }, makeStubDeps());

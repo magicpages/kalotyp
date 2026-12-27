@@ -22,7 +22,7 @@ function readBytes(blob: Blob): Promise<Uint8Array> {
   });
 }
 
-function makeJpegWithExif(): Blob {
+function makeUnreadableExif(): Blob {
   return bytesToBlob(
     [
       0xff,
@@ -52,16 +52,53 @@ function makeJpegWithoutExif(): Blob {
   return bytesToBlob([0xff, 0xd8, 0xff, 0xd9], 'image/jpeg');
 }
 
+/** Orientation 6, a maker note and an embedded thumbnail, each marked with 0xaa bytes. */
+function makeCameraJpeg(): Blob {
+  const u16 = (v: number) => [v >> 8, v & 255];
+  const u32 = (v: number) => [0, 0, ...u16(v)];
+  const entry = (tag: number, type: number, count: number, value: number[]) => [
+    ...u16(tag),
+    ...u16(type),
+    ...u32(count),
+    ...value,
+  ];
+  const tiff = [
+    ...[0x4d, 0x4d, 0, 42],
+    ...u32(8),
+    ...u16(2), // IFD0 at 8
+    ...entry(0x0112, 3, 1, [...u16(6), 0, 0]),
+    ...entry(0x8769, 4, 1, u32(38)),
+    ...u32(56),
+    ...u16(1), // Exif IFD at 38
+    ...entry(0x927c, 7, 8, u32(86)),
+    ...u32(0),
+    ...u16(2), // IFD1 at 56
+    ...entry(0x0201, 4, 1, u32(94)),
+    ...entry(0x0202, 4, 1, u32(8)),
+    ...u32(0),
+    ...Array<number>(16).fill(0xaa), // maker note at 86, thumbnail at 94
+  ];
+  const payload = [0x45, 0x78, 0x69, 0x66, 0, 0, ...tiff];
+  const segment = [0xff, 0xe1, ...u16(payload.length + 2), ...payload];
+  return bytesToBlob([0xff, 0xd8, ...segment, 0xff, 0xd9], 'image/jpeg');
+}
+
 describe('copyJpegExif', () => {
-  it('splices the source EXIF APP1 segment into the output JPEG', async () => {
-    const source = makeJpegWithExif();
-    const output = makeJpegWithoutExif();
-    const merged = await copyJpegExif({ source, output });
+  it('sets the copy upright and removes embedded pictures', async () => {
+    const merged = await copyJpegExif({
+      source: makeCameraJpeg(),
+      output: makeJpegWithoutExif(),
+    });
     const bytes = await readBytes(merged);
-    expect(bytes.length).toBe(2 + 14 + 2);
-    expect(Array.from(bytes.subarray(0, 2))).toEqual([0xff, 0xd8]);
-    expect(Array.from(bytes.subarray(2, 4))).toEqual([0xff, 0xe1]);
-    expect(Array.from(bytes.subarray(2 + 14))).toEqual([0xff, 0xd9]);
+    const tiff = bytes.subarray(12);
+    expect(Array.from(tiff.subarray(10, 20))).toEqual([1, 0x12, 0, 3, 0, 0, 0, 1, 0, 1]);
+    expect(Array.from(tiff.subarray(34, 38))).toEqual([0, 0, 0, 0]);
+    expect(bytes).not.toContain(0xaa);
+  });
+
+  it('drops metadata it cannot read', async () => {
+    const output = makeJpegWithoutExif();
+    expect(await copyJpegExif({ source: makeUnreadableExif(), output })).toBe(output);
   });
 
   it('returns the output unchanged when the source is not a JPEG', async () => {
@@ -79,7 +116,7 @@ describe('copyJpegExif', () => {
   });
 
   it('returns the output unchanged when the output is not a JPEG', async () => {
-    const source = makeJpegWithExif();
+    const source = makeCameraJpeg();
     const output = bytesToBlob([0x89, 0x50, 0x4e, 0x47], 'image/png');
     const merged = await copyJpegExif({ source, output });
     expect(merged).toBe(output);

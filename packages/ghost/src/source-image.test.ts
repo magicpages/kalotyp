@@ -37,4 +37,18 @@ describe('sourceToFile', () => {
     expect(result).toBeInstanceOf(File);
     expect(result.name).toBe('photo-1761839257469.png');
   });
+
+  it.each([
+    ['image/jpeg', [0xff, 0xd8, 0xff, 0xe0]],
+    ['image/gif', [...'GIF89a'].map((c) => c.charCodeAt(0))],
+    ['image/webp', [...'RIFF....WEBPVP8 '].map((c) => c.charCodeAt(0))],
+    ['image/avif', [...'....ftypavif'].map((c) => c.charCodeAt(0))],
+    ['image/svg+xml', [...'<?xml version="1.0"?><svg >'].map((c) => c.charCodeAt(0))],
+    ['image/png', [0x89, 0x50, 0x4e, 0x47]],
+  ])('recognises %s from its first bytes when the type is missing', async (type, bytes) => {
+    for (const given of ['', 'application/octet-stream']) {
+      const result = await sourceToFile(new Blob([new Uint8Array(bytes)], { type: given }));
+      expect(result.type).toBe(type);
+    }
+  });
 });

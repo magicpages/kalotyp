@@ -211,8 +211,9 @@ export {
   applyClarity,
   applyFinetuneLutAndSaturation,
   applyFinetuneToImageData,
-  boxBlur3x3,
+  boxBlur,
   buildFinetuneLut,
+  clarityRadius,
   type RasterImage,
 } from './plugins/finetune/math.js';
 export {

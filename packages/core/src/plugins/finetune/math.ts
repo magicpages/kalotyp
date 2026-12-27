@@ -95,74 +95,73 @@ export function applyFinetuneLutAndSaturation(
 }
 
 /**
- * Unsharp-mask local contrast: `result = dst + (clarity/100) * (dst - blurred)`.
- * `clarity === 0` is a no-op; caller is expected to skip the call.
+ * Sharpen or soften: adds `clarity`% of the fine detail in `src` (its brightness
+ * minus the blurred brightness) to `dst`. Flat areas and colours stay as they are.
  */
 export function applyClarity(
   dst: Uint8ClampedArray,
+  src: Uint8ClampedArray,
   blurred: Uint8ClampedArray,
   clarity: number,
 ): void {
   if (clarity === 0) return;
-  const len = dst.length;
-  if (blurred.length !== len) {
-    throw new Error('applyClarity: dst/blurred length mismatch');
-  }
   const amount = clarity / 100;
-  for (let i = 0; i < len; i += 4) {
-    const dr = dst[i];
-    const dg = dst[i + 1];
-    const db = dst[i + 2];
-    let r = dr + amount * (dr - blurred[i]);
-    let g = dg + amount * (dg - blurred[i + 1]);
-    let b = db + amount * (db - blurred[i + 2]);
-    if (r < 0) r = 0;
-    else if (r > 255) r = 255;
-    if (g < 0) g = 0;
-    else if (g > 255) g = 255;
-    if (b < 0) b = 0;
-    else if (b > 255) b = 255;
-    dst[i] = r;
-    dst[i + 1] = g;
-    dst[i + 2] = b;
+  for (let i = 0; i < dst.length; i += 4) {
+    const detail =
+      amount *
+      (0.2126 * (src[i] - blurred[i]) +
+        0.7152 * (src[i + 1] - blurred[i + 1]) +
+        0.0722 * (src[i + 2] - blurred[i + 2]));
+    dst[i] = dst[i] + detail;
+    dst[i + 1] = dst[i + 1] + detail;
+    dst[i + 2] = dst[i + 2] + detail;
   }
 }
 
-/** Separable 3×3 box blur (clamp at edges). Used as the unsharp-mask reference. */
-export function boxBlur3x3(
+/** Blur radius for clarity. It follows the image size, so a small preview matches the saved picture. */
+export function clarityRadius(width: number, height: number): number {
+  return Math.max(1, Math.round(Math.max(width, height) / 1200));
+}
+
+/** Box blur of the colour channels, clamped at the edges. Cost doesn't depend on `radius`. */
+export function boxBlur(
   src: Uint8ClampedArray,
-  tmp: Uint8ClampedArray,
-  dst: Uint8ClampedArray,
   width: number,
   height: number,
+  radius: number,
+): Uint8ClampedArray {
+  const half = new Uint8ClampedArray(src.length);
+  const out = new Uint8ClampedArray(src.length);
+  blurLines(src, half, height, width, width * 4, 4, radius);
+  blurLines(half, out, width, height, 4, width * 4, radius);
+  return out;
+}
+
+function blurLines(
+  src: Uint8ClampedArray,
+  dst: Uint8ClampedArray,
+  lines: number,
+  length: number,
+  lineStride: number,
+  stride: number,
+  radius: number,
 ): void {
-  if (src.length !== tmp.length || src.length !== dst.length) {
-    throw new Error('boxBlur3x3: buffer length mismatch');
-  }
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const xm = x === 0 ? 0 : x - 1;
-      const xp = x === width - 1 ? width - 1 : x + 1;
-      const i = (y * width + x) * 4;
-      const im = (y * width + xm) * 4;
-      const ip = (y * width + xp) * 4;
-      tmp[i] = (src[im] + src[i] + src[ip]) / 3;
-      tmp[i + 1] = (src[im + 1] + src[i + 1] + src[ip + 1]) / 3;
-      tmp[i + 2] = (src[im + 2] + src[i + 2] + src[ip + 2]) / 3;
-      tmp[i + 3] = src[i + 3];
-    }
-  }
-  for (let y = 0; y < height; y++) {
-    const ym = y === 0 ? 0 : y - 1;
-    const yp = y === height - 1 ? height - 1 : y + 1;
-    for (let x = 0; x < width; x++) {
-      const i = (y * width + x) * 4;
-      const im = (ym * width + x) * 4;
-      const ip = (yp * width + x) * 4;
-      dst[i] = (tmp[im] + tmp[i] + tmp[ip]) / 3;
-      dst[i + 1] = (tmp[im + 1] + tmp[i + 1] + tmp[ip + 1]) / 3;
-      dst[i + 2] = (tmp[im + 2] + tmp[i + 2] + tmp[ip + 2]) / 3;
-      dst[i + 3] = tmp[i + 3];
+  const size = radius * 2 + 1;
+  const last = length - 1;
+  for (let line = 0; line < lines; line++) {
+    for (let channel = 0; channel < 3; channel++) {
+      const start = line * lineStride + channel;
+      let sum = 0;
+      for (let k = -radius; k <= radius; k++) {
+        sum += src[start + Math.min(last, Math.max(0, k)) * stride];
+      }
+      for (let i = 0; i < length; i++) {
+        dst[start + i * stride] = sum / size;
+        const enters = i + radius + 1;
+        const leaves = i - radius;
+        sum += src[start + (enters > last ? last : enters) * stride];
+        sum -= src[start + (leaves < 0 ? 0 : leaves) * stride];
+      }
     }
   }
 }
@@ -175,11 +174,15 @@ export interface RasterImage {
   readonly height: number;
 }
 
-/** Apply the full pipeline (LUT + saturation + clarity); blur buffers allocate only when clarity ≠ 0. */
+/**
+ * Apply every adjustment. `baseline` and `dst` may share a buffer unless clarity is
+ * on. Pass `blurred` to reuse a blur of the same baseline.
+ */
 export function applyFinetuneToImageData(
   state: FinetuneState,
   baseline: RasterImage,
   dst: RasterImage,
+  blurred?: Uint8ClampedArray,
 ): void {
   if (
     baseline.width !== dst.width ||
@@ -188,16 +191,9 @@ export function applyFinetuneToImageData(
   ) {
     throw new Error('applyFinetuneToImageData: baseline/dst dimensions mismatch');
   }
-
-  const lut = buildFinetuneLut(state);
-  applyFinetuneLutAndSaturation(baseline.data, dst.data, lut, state);
-
-  if (state.clarity !== 0) {
-    // Blur the pre-LUT baseline so the cached blur stays valid as long as
-    // the baseline does; high-frequency is roughly order-independent here.
-    const tmp = new Uint8ClampedArray(baseline.data.length);
-    const blurred = new Uint8ClampedArray(baseline.data.length);
-    boxBlur3x3(baseline.data, tmp, blurred, baseline.width, baseline.height);
-    applyClarity(dst.data, blurred, state.clarity);
-  }
+  applyFinetuneLutAndSaturation(baseline.data, dst.data, buildFinetuneLut(state), state);
+  if (state.clarity === 0) return;
+  const { data, width, height } = baseline;
+  const reference = blurred ?? boxBlur(data, width, height, clarityRadius(width, height));
+  applyClarity(dst.data, data, reference, state.clarity);
 }

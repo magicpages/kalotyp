@@ -111,7 +111,11 @@ export function buildRedactCoordInputs(options: RedactCoordInputsOptions): Redac
   function readNumber(id: FieldSpec['id']): number {
     const el = inputs.get(id);
     if (!el) return Number.NaN;
-    return Math.round(el.valueAsNumber);
+    const value = Math.round(el.valueAsNumber);
+    const min = FIELDS.find((spec) => spec.id === id)?.min;
+    if (min === undefined || !(value < min)) return value;
+    el.value = String(min);
+    return min;
   }
 
   return {

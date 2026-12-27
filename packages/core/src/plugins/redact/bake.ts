@@ -1,6 +1,7 @@
 import { createBakeCanvas, getBakeContext2D } from '../../canvas/bake-canvas.js';
+import type { Rect, Size } from '../../geometry/rect.js';
 import type { SourceImage } from '../utility.js';
-import type { RedactRegion } from './state.js';
+import { normaliseRegionExtent, type RedactMode, type RedactRegion } from './state.js';
 
 export interface RedactBakeInput {
   readonly regions: ReadonlyArray<RedactRegion>;
@@ -20,9 +21,7 @@ export async function bakeRedact(
 
   // Pixelate/blur read from the post-source canvas, so overlapping
   // earlier regions are redacted again — "redact wins".
-  for (const region of state.regions) {
-    paintRegion(ctx, bake.canvas, region, source);
-  }
+  for (const region of state.regions) paintRegion(ctx, bake.canvas, region, source);
 
   return {
     bitmap: bake.canvas,
@@ -33,123 +32,90 @@ export async function bakeRedact(
 }
 
 /**
- * Paint a single redaction region. `canvas` is needed because pixelate
- * and blur read from it and redraw a transformed copy in place.
+ * Paint a single redaction region. `canvas` is the one behind `ctx`, holding the
+ * image at `scale`. The grid comes from image pixels, so a scaled-down preview
+ * hides exactly as much as the saved picture.
  */
 export function paintRegion(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   canvas: HTMLCanvasElement | OffscreenCanvas,
   region: RedactRegion,
-  source: SourceImage,
+  image: Size,
+  scale = 1,
 ): void {
-  // Degenerate rects would crash `getImageData` on some engines.
-  const w = Math.round(region.width);
-  const h = Math.round(region.height);
-  if (w < 1 || h < 1) return;
-  const x = Math.round(region.x);
-  const y = Math.round(region.y);
+  const area = redactedArea(region, image);
+  if (!area) return;
+  const x = area.x * scale;
+  const y = area.y * scale;
+  const w = area.width * scale;
+  const h = area.height * scale;
+  const grid = redactionGrid(region.mode, area);
+  const small = grid && averaged(canvas, { x, y, width: w, height: h }, grid);
 
-  switch (region.mode) {
-    case 'solid':
-      paintSolid(ctx, region, x, y, w, h);
-      return;
-    case 'pixelate':
-      paintPixelate(ctx, canvas, source, x, y, w, h);
-      return;
-    case 'blur':
-      paintBlur(ctx, canvas, source, x, y, w, h);
-      return;
+  ctx.save();
+  // Without this the original shows through wherever the average is transparent.
+  ctx.clearRect(x, y, w, h);
+  if (small && grid) {
+    ctx.imageSmoothingEnabled = region.mode === 'blur';
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(small, 0, 0, grid.width, grid.height, x, y, w, h);
+  } else {
+    ctx.fillStyle = region.color;
+    ctx.fillRect(x, y, w, h);
   }
+  ctx.restore();
 }
 
-function paintSolid(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-  region: RedactRegion,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-): void {
-  ctx.save();
-  ctx.fillStyle = region.color;
-  ctx.fillRect(x, y, w, h);
-  ctx.restore();
+/** The part of a region inside the image, grown to whole pixels so no edge is left half covered. */
+export function redactedArea(region: Rect, image: Size): Rect | null {
+  const { x, y, width, height } = normaliseRegionExtent(region);
+  const left = Math.max(0, Math.floor(x));
+  const top = Math.max(0, Math.floor(y));
+  const right = Math.min(image.width, Math.ceil(x + width));
+  const bottom = Math.min(image.height, Math.ceil(y + height));
+  if (right <= left || bottom <= top) return null;
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 /**
- * Pixelate by downsampling to a small grid then upsampling with
- * nearest-neighbour. Capped at 8 cells on the longer side; floored at
- * 4 so tiny regions still read as chunky rather than as anti-aliasing.
+ * How few colours an area is averaged down to. Relative to the area, never a
+ * fixed pixel size: a fixed blur leaves text readable on a large photo.
  */
-function paintPixelate(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-  canvas: HTMLCanvasElement | OffscreenCanvas,
-  _source: SourceImage,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-): void {
-  const longer = Math.max(w, h);
-  const cells = Math.max(4, Math.round(8 * Math.min(1, longer / 240)));
-  const gridW = Math.max(1, Math.round((w / longer) * cells));
-  const gridH = Math.max(1, Math.round((h / longer) * cells));
-
-  ctx.save();
-  const small = createSmallCanvas(gridW, gridH);
-  if (!small) {
-    ctx.restore();
-    return;
-  }
-  small.ctx.imageSmoothingEnabled = true;
-  small.ctx.imageSmoothingQuality = 'low';
-  small.ctx.drawImage(canvas, x, y, w, h, 0, 0, gridW, gridH);
-
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(small.canvas, 0, 0, gridW, gridH, x, y, w, h);
-  ctx.restore();
+export function redactionGrid(mode: RedactMode, area: Size): Size | null {
+  if (mode === 'solid') return null;
+  const longer = Math.max(area.width, area.height);
+  const shorter = Math.min(area.width, area.height);
+  const cell =
+    mode === 'blur'
+      ? Math.max(longer / 16, shorter / 4)
+      : longer / Math.max(4, Math.round(8 * Math.min(1, longer / 240)));
+  return {
+    width: Math.max(1, Math.round(area.width / cell)),
+    height: Math.max(1, Math.round(area.height / cell)),
+  };
 }
 
-/** Downscale-and-back blur. Two passes (1/8 then 1/2) approximate a Gaussian. */
-function paintBlur(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+/** Halve until the grid is reached: browsers pick single pixels when shrinking a lot at once. */
+function averaged(
   canvas: HTMLCanvasElement | OffscreenCanvas,
-  _source: SourceImage,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-): void {
-  const downscale = 1 / 8;
-  const smallW = Math.max(1, Math.round(w * downscale));
-  const smallH = Math.max(1, Math.round(h * downscale));
-
-  const small = createSmallCanvas(smallW, smallH);
-  if (!small) return;
-  small.ctx.imageSmoothingEnabled = true;
-  small.ctx.imageSmoothingQuality = 'high';
-  small.ctx.drawImage(canvas, x, y, w, h, 0, 0, smallW, smallH);
-
-  const tinyW = Math.max(1, Math.round(smallW * 0.5));
-  const tinyH = Math.max(1, Math.round(smallH * 0.5));
-  const tiny = createSmallCanvas(tinyW, tinyH);
-  if (!tiny) {
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(small.canvas, 0, 0, smallW, smallH, x, y, w, h);
-    ctx.restore();
-    return;
+  from: Rect,
+  grid: Size,
+): HTMLCanvasElement | OffscreenCanvas | null {
+  let step = 1;
+  while (grid.width * step * 2 < from.width || grid.height * step * 2 < from.height) step *= 2;
+  let source = canvas;
+  let rect = from;
+  for (; step >= 1; step /= 2) {
+    const width = grid.width * step;
+    const height = grid.height * step;
+    const next = createSmallCanvas(width, height);
+    if (!next) return null;
+    next.ctx.imageSmoothingEnabled = true;
+    next.ctx.drawImage(source, rect.x, rect.y, rect.width, rect.height, 0, 0, width, height);
+    source = next.canvas;
+    rect = { x: 0, y: 0, width, height };
   }
-  tiny.ctx.imageSmoothingEnabled = true;
-  tiny.ctx.imageSmoothingQuality = 'high';
-  tiny.ctx.drawImage(small.canvas, 0, 0, smallW, smallH, 0, 0, tinyW, tinyH);
-
-  ctx.save();
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(tiny.canvas, 0, 0, tinyW, tinyH, x, y, w, h);
-  ctx.restore();
+  return source;
 }
 
 interface SmallCanvas {

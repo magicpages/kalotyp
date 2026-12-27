@@ -13,14 +13,15 @@
  *    rendered as a translucent fill so the user gets a feel for what
  *    they'll get on commit.
  *
- * The regions layer reuses the core `paintRegion` so the visible
- * preview is byte-equal to the bake output (per region). The image
- * argument is only needed for pixelate/blur — solid doesn't read it.
+ * The regions layer reuses the core `paintRegion`, so the preview hides
+ * what the saved picture hides.
  */
 
 import {
   paintRedactRegion,
+  type Rect,
   type RedactRegion,
+  redactedArea,
   type SourceImage,
   type Viewport,
 } from '@magicpages/kalotyp-core';
@@ -49,9 +50,11 @@ function prepareCanvas(
   return ctx;
 }
 
+/** The image with a hole at each region, so nothing shows through a see-through redaction. */
 export function paintRedactImageLayer(
   canvas: HTMLCanvasElement,
   source: SourceImage,
+  regions: ReadonlyArray<RedactRegion>,
   stageWidth: number,
   stageHeight: number,
   viewport: Viewport,
@@ -67,20 +70,30 @@ export function paintRedactImageLayer(
     viewport.displayRect.width,
     viewport.displayRect.height,
   );
+  for (const region of regions) {
+    const rect = displayRectOf(region, source, viewport);
+    if (rect) ctx.clearRect(rect.x, rect.y, rect.width, rect.height);
+  }
 }
 
+function displayRectOf(region: RedactRegion, source: SourceImage, viewport: Viewport): Rect | null {
+  const area = redactedArea(region, source);
+  if (!area) return null;
+  return {
+    x: viewport.displayRect.x + area.x * viewport.scale,
+    y: viewport.displayRect.y + area.y * viewport.scale,
+    width: area.width * viewport.scale,
+    height: area.height * viewport.scale,
+  };
+}
+
+/** Longest side of the preview's working copy; zooming in must not grow it. */
+const PREVIEW_MAX_SIDE = 2048;
+
 /**
- * Paint every region onto the regions canvas. Pixelate and blur read
- * from the supplied image-source bitmap (drawn at viewport scale) so
- * the preview is the same composition the bake produces. We draw the
- * image into an off-screen canvas at the viewport scale, then ask
- * the core `paintRegion` to redact each region's pixels in turn.
- *
- * The trade-off here: regions drawn during the live preview composite
- * onto the image at *display* pixels (not source pixels), so the
- * pixelate grid size in the preview differs slightly from the export.
- * The bake re-runs at source resolution; the user sees the right
- * thing on the way out.
+ * Paint every region onto the regions canvas. They are
+ * applied in order to a scaled copy of the image, as in the saved picture, and
+ * only the redacted parts of that copy are shown.
  */
 export function paintRedactRegionsLayer(
   canvas: HTMLCanvasElement,
@@ -95,46 +108,39 @@ export function paintRedactRegionsLayer(
   if (!ctx) return;
   if (regions.length === 0) return;
 
-  // Build a temporary canvas the size of the visible image rect that
-  // mirrors the source image; `paintRegion` will read pixels from it
-  // for pixelate/blur. Drawing into this buffer first means the
-  // composite-so-far is the previous regions baked in, which matches
-  // the export ordering.
-  const tempCanvas = document.createElement('canvas');
-  const dispW = Math.max(1, Math.round(viewport.displayRect.width));
-  const dispH = Math.max(1, Math.round(viewport.displayRect.height));
-  tempCanvas.width = dispW;
-  tempCanvas.height = dispH;
-  const tempCtx = tempCanvas.getContext('2d');
-  if (!tempCtx) return;
-  tempCtx.imageSmoothingEnabled = true;
-  tempCtx.imageSmoothingQuality = 'high';
-  tempCtx.drawImage(source.bitmap, 0, 0, dispW, dispH);
+  const scale = Math.min(
+    1,
+    viewport.scale * Math.max(1, window.devicePixelRatio || 1),
+    PREVIEW_MAX_SIDE / Math.max(source.width, source.height),
+  );
+  const copy = document.createElement('canvas');
+  copy.width = Math.max(1, Math.round(source.width * scale));
+  copy.height = Math.max(1, Math.round(source.height * scale));
+  const copyCtx = copy.getContext('2d');
+  if (!copyCtx) return;
+  copyCtx.imageSmoothingEnabled = true;
+  copyCtx.imageSmoothingQuality = 'high';
+  copyCtx.drawImage(source.bitmap, 0, 0, copy.width, copy.height);
+  for (const region of regions) paintRedactRegion(copyCtx, copy, region, source, scale);
 
-  // Project each region's image-space rect into the temp canvas's
-  // display-pixel space and ask the core renderer to paint it.
   for (const region of regions) {
-    const projected: RedactRegion = {
-      ...region,
-      x: region.x * viewport.scale,
-      y: region.y * viewport.scale,
-      width: region.width * viewport.scale,
-      height: region.height * viewport.scale,
-    };
-    paintRedactRegion(tempCtx, tempCanvas, projected, {
-      bitmap: tempCanvas,
-      width: dispW,
-      height: dispH,
-      mimeType: 'image/png',
-    });
+    const area = redactedArea(region, source);
+    const rect = displayRectOf(region, source, viewport);
+    if (!area || !rect) continue;
+    // Overlapping regions share pixels of the finished copy.
+    ctx.clearRect(rect.x, rect.y, rect.width, rect.height);
+    ctx.drawImage(
+      copy,
+      area.x * scale,
+      area.y * scale,
+      area.width * scale,
+      area.height * scale,
+      rect.x,
+      rect.y,
+      rect.width,
+      rect.height,
+    );
   }
-
-  // Draw the redacted image preview into the regions canvas at the
-  // viewport's display position so it sits exactly over the image
-  // layer. Use destination-over composite so a future overlay on
-  // the same canvas wouldn't swallow earlier paints, though we
-  // currently only paint regions here.
-  ctx.drawImage(tempCanvas, viewport.displayRect.x, viewport.displayRect.y, dispW, dispH);
 
   // Draw a thin outline around every region so the user can see
   // where the redaction sits. The selected region gets a brighter

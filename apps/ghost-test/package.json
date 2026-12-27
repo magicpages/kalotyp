@@ -10,7 +10,7 @@
     "ghost:logs": "docker compose logs -f ghost",
     "test": "playwright test",
     "test:headed": "playwright test --headed",
-    "test:axe": "playwright test --project=chromium --project=mobile-chromium tests/axe.spec.ts tests/keyboard-only.spec.ts",
+    "test:axe": "playwright test --project=chromium --project=mobile-chromium tests/axe.spec.ts tests/keyboard-only.spec.ts tests/redact.spec.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

@@ -48,7 +48,7 @@ jobs:
       - name: Install Playwright Chromium
         run: pnpm --filter @magicpages/kalotyp-ghost-test exec playwright install --with-deps chromium
 
-      - name: Accessibility gate (axe-core desktop + mobile + keyboard-only flow)
+      - name: Browser gate (axe-core desktop + mobile, keyboard-only flow, redaction)
         # Two axe projects run here. The desktop project verifies the
         # editor's ARIA / focus model on a 1280×900 viewport plus the
         # keyboard-only edit-and-save round-trip. The iPhone-13 mobile

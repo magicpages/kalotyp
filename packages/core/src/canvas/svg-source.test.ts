@@ -29,6 +29,12 @@ describe('isSvgBlob', () => {
 });
 
 describe('resolveSvgPixelSize', () => {
+  it('rejects a very long bad length without hanging', () => {
+    const started = performance.now();
+    resolveSvgPixelSize(svg(`width="${'1'.repeat(200_000)}z"`), FALLBACK);
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
   it('uses explicit px width and height', () => {
     expect(resolveSvgPixelSize(svg('width="800" height="600"'), FALLBACK)).toEqual({
       width: 800,

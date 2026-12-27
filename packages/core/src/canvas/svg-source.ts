@@ -90,7 +90,7 @@ function parseSvgRoot(markup: string): Element | null {
 /** Parse a CSS length, accepting unitless and `px` only. Rejects `%`, `em`, etc. */
 function parseCssPixelLength(raw: string | null): number | undefined {
   if (raw === null) return undefined;
-  const match = raw.trim().match(/^\+?(\d*\.?\d+)(?:px)?$/i);
+  const match = raw.trim().match(/^\+?(\d+(?:\.\d+)?|\.\d+)(?:px)?$/i);
   if (!match) return undefined;
   const value = Number(match[1]);
   return Number.isFinite(value) && value > 0 ? value : undefined;
@@ -111,7 +111,7 @@ function parseViewBox(raw: string | null): Size | undefined {
 
 function normalizeSize(size: Size): Size {
   let { width, height } = size;
-  if (!(width > 0) || !(height > 0)) {
+  if (!(width > 0 && width < Infinity) || !(height > 0 && height < Infinity)) {
     return { width: DEFAULT_SVG_RASTER_SIZE, height: DEFAULT_SVG_RASTER_SIZE };
   }
   const longest = Math.max(width, height);

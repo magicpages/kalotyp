@@ -186,6 +186,12 @@ describe('encodeSourceImage', () => {
 });
 
 describe('deriveOutputName', () => {
+  it('can hide the source name behind a random one', () => {
+    const name = deriveOutputName('https://cdn.example/passport.jpg', 'image/jpeg', true);
+    expect(name).toMatch(/^image-[0-9a-f]{16}\.jpg$/);
+    expect(deriveOutputName('passport.jpg', 'image/jpeg', true)).not.toBe(name);
+  });
+
   it('keeps the basename of a URL, replacing the extension to match MIME', () => {
     expect(deriveOutputName('https://cdn.example/path/photo-123.jpg', 'image/jpeg')).toBe(
       'photo-123.jpg',

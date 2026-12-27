@@ -9,7 +9,7 @@ test.use({
 
 const TEXT = 'Card 4929 1234 5678 9001';
 
-async function redactAndSave(page: Page, mode: string, transparent: boolean): Promise<void> {
+async function redact(page: Page, mode: string, transparent: boolean): Promise<void> {
   await page.goto('/');
   await page.waitForFunction(() => 'openEditor' in window);
   await page.evaluate(
@@ -42,6 +42,9 @@ async function redactAndSave(page: Page, mode: string, transparent: boolean): Pr
   await page.mouse.down();
   await page.mouse.move(x + 150, y + 25, { steps: 6 });
   await page.mouse.up();
+}
+
+async function save(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Save and close' }).click();
   await page.waitForFunction(() => (window as unknown as { __lastProcess: File }).__lastProcess);
 }
@@ -83,8 +86,23 @@ for (const mode of ['pixelate', 'blur', 'solid']) {
     test(`${mode} hides text on ${transparent ? 'a transparent' : 'an opaque'} picture`, async ({
       page,
     }) => {
-      await redactAndSave(page, mode, transparent);
+      await redact(page, mode, transparent);
+      await save(page);
       expect(await textContrast(page)).toBeLessThan(15);
     });
   }
+}
+
+for (const leaveTab of [false, true]) {
+  test(`a redacted picture gets a random file name${leaveTab ? ' after leaving the tab' : ''}`, async ({
+    page,
+  }) => {
+    await redact(page, 'solid', false);
+    if (leaveTab) await page.locator('.kalotyp-util-nav-button[data-utility-id="frame"]').click();
+    await save(page);
+    const name = await page.evaluate(
+      () => (window as unknown as { __lastProcess: File }).__lastProcess.name,
+    );
+    expect(name).toMatch(/^image-[0-9a-f]{16}\.png$/);
+  });
 }

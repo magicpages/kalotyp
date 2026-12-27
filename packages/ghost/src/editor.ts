@@ -541,12 +541,14 @@ export function openDefaultEditor(
       const baseImage = session.workingImage ?? session.sourceImage;
       const sourceImage = session.sourceImage;
       let baked = baseImage;
+      let redacted = session.committedChain.some((entry) => entry.id === 'redact');
       const active = session.active;
       if (active) {
         const slot = session.slots.get(active.id);
         if (slot) {
           const state = slot.store.get();
           if (!pluginStateIsNoOp(active.id, state)) {
+            if (active.id === 'redact') redacted = true;
             // A flip saved straight from its tab lands where a tab switch
             // would put it, so text, emoji and stickers stay readable.
             const reordered =
@@ -563,6 +565,7 @@ export function openDefaultEditor(
         output: outputStore.get(),
         ...(session.sourceName ? { sourceName: session.sourceName } : {}),
         ...(session.sourceFile ? { sourceBlob: session.sourceFile } : {}),
+        hideSourceName: redacted,
       };
       const file = await dependencies.encodeSourceImage(baked, encodeOptions);
       bus.emit('process', { dest: file });

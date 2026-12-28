@@ -4,6 +4,7 @@ import {
   initialAnnotateState,
   type UtilityPlugin,
 } from '@magicpages/kalotyp-core';
+import { prepareTextFonts } from './fonts-loader.js';
 import { mountAnnotateUtility } from './mount.js';
 
 export interface AnnotatePluginOptions {
@@ -41,6 +42,9 @@ export function createAnnotatePlugin(options: AnnotatePluginOptions): UtilityPlu
       });
       return { destroy: () => handle.destroy() };
     },
-    bake: (state, source) => bakeAnnotate({ shapes: state.shapes }, source),
+    async bake({ shapes }, source) {
+      await prepareTextFonts(shapes);
+      return bakeAnnotate({ shapes }, source);
+    },
   };
 }

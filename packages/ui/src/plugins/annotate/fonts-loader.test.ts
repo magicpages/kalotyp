@@ -1,6 +1,7 @@
 /* @vitest-environment jsdom */
+import type { Shape } from '@magicpages/kalotyp-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ensureAnnotateFontsLoaded } from './fonts-loader.js';
+import { ensureAnnotateFontsLoaded, prepareTextFonts } from './fonts-loader.js';
 
 // jsdom's `document.fonts` doesn't implement the FontFaceSet event API, so
 // install a minimal EventTarget-backed stub to exercise the load→repaint path.
@@ -41,5 +42,59 @@ describe('ensureAnnotateFontsLoaded', () => {
     onChanged.mockClear();
     document.fonts.dispatchEvent(new Event('loadingdone'));
     expect(onChanged).not.toHaveBeenCalled();
+  });
+});
+
+describe('fonts of texts to bake', () => {
+  const TEXT: Shape = {
+    id: 's_1',
+    kind: 'text',
+    x: 0,
+    y: 0,
+    text: 'Hi',
+    fontSize: 20,
+    color: '#000',
+    textAlign: 'left',
+    fontFamily: 'inter',
+    fontWeight: 'normal',
+    fontStyle: 'normal',
+  };
+  const load = vi.fn(async () => []);
+  const link = (): HTMLElement | null => document.getElementById('kalotyp-annotate-fonts');
+  beforeEach(() => {
+    load.mockClear();
+    Object.assign(document.fonts, { load });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('are asked for first, for the letters in the text', async () => {
+    const ready = prepareTextFonts([TEXT]);
+    expect(load).not.toHaveBeenCalled();
+    link()?.dispatchEvent(new Event('load'));
+    await ready;
+    expect(load).toHaveBeenCalledWith(expect.stringContaining('Inter'), 'Hi');
+  });
+
+  it('never keep the picture waiting for long', async () => {
+    vi.useFakeTimers();
+    load.mockImplementationOnce(() => new Promise(() => {}));
+    const ready = prepareTextFonts([TEXT]);
+    await vi.advanceTimersByTimeAsync(6000);
+    await ready;
+  });
+
+  it('are asked for again after a failure', async () => {
+    const ready = prepareTextFonts([TEXT]);
+    link()?.dispatchEvent(new Event('error'));
+    await ready;
+    expect(link()).toBeNull();
+  });
+
+  it('are not asked for when no text needs them', async () => {
+    await prepareTextFonts([{ ...TEXT, fontFamily: 'system' }]);
+    await prepareTextFonts([]);
+    expect(link()).toBeNull();
   });
 });

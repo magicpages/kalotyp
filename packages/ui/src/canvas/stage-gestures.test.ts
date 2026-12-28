@@ -112,13 +112,13 @@ describe('attachStageGestures', () => {
   it('a two-finger pinch outward zooms in centered on the midpoint', () => {
     dispatch(stage, 'pointerdown', { clientX: 450, clientY: 400, pointerId: 1 });
     dispatch(stage, 'pointerdown', { clientX: 550, clientY: 400, pointerId: 2 });
-    // Sequential per-pointer moves drift the midpoint slightly — assert dominant zoom + bounded pan.
     dispatch(stage, 'pointermove', { clientX: 400, clientY: 400, pointerId: 1 });
     dispatch(stage, 'pointermove', { clientX: 600, clientY: 400, pointerId: 2 });
+    dispatch(stage, 'pointerup', { clientX: 600, clientY: 400, pointerId: 2 });
     const t = controller.getTransform();
     expect(t.zoom).toBeCloseTo(2);
-    expect(Math.abs(t.panX)).toBeLessThan(50);
-    expect(Math.abs(t.panY)).toBeLessThan(50);
+    expect(t.panX).toBeCloseTo(0);
+    expect(t.panY).toBeCloseTo(0);
   });
 
   it('a two-finger pan (parallel motion) drives pan without changing zoom', () => {
@@ -126,8 +126,9 @@ describe('attachStageGestures', () => {
     dispatch(stage, 'pointerdown', { clientX: 600, clientY: 400, pointerId: 2 });
     dispatch(stage, 'pointermove', { clientX: 450, clientY: 400, pointerId: 1 });
     dispatch(stage, 'pointermove', { clientX: 650, clientY: 400, pointerId: 2 });
+    dispatch(stage, 'pointerup', { clientX: 650, clientY: 400, pointerId: 2 });
     const t = controller.getTransform();
-    expect(t.zoom).toBeCloseTo(1);
+    expect(t.zoom).toBe(1);
     expect(t.panX).toBeCloseTo(50);
     expect(t.panY).toBeCloseTo(0);
   });

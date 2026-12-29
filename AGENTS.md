@@ -74,6 +74,7 @@ kalotyp/
 │           ├── default-presets.ts
 │           └── source-image.ts
 ├── apps/
+│   ├── demo/                 # Public demo on GitHub Pages (static, no build)
 │   ├── playground/           # Vite dev harness — no Ghost needed
 │   └── ghost-test/           # docker-compose Ghost + Playwright E2E
 └── docs/

@@ -1,0 +1,50 @@
+name: Demo
+
+# Publishes apps/demo to https://magicpages.github.io/kalotyp/ together with the
+# kalotyp.js and kalotyp.css from the latest release, so the demo always shows
+# the version people can install.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - apps/demo/**
+      - .github/workflows/demo.yml
+  # release.yml calls this after publishing. Releases created with the
+  # workflow's own token don't trigger other workflows.
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Publish the demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Add the released editor
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --pattern kalotyp.js --pattern kalotyp.css --dir apps/demo
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: apps/demo
+
+      - id: deploy
+        uses: actions/deploy-pages@v5

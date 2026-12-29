@@ -1,5 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+
+const license = readFileSync(resolve(__dirname, '../../LICENSE'), 'utf8');
 
 const aliasToSource = {
   '@magicpages/kalotyp-core': resolve(__dirname, '../core/src/index.ts'),
@@ -37,8 +40,7 @@ export default defineConfig({
         // it: the gzip diff is small but the raw/parse cost is not.
         minify: true,
         // People upload this file on its own, without the package's LICENSE.
-        postBanner:
-          '/*! Kalotyp, MIT License: https://github.com/magicpages/kalotyp/blob/main/LICENSE */',
+        postBanner: `/*!\nKalotyp, https://github.com/magicpages/kalotyp\n\n${license}*/`,
         assetFileNames: (asset) => (asset.name === 'style.css' ? 'kalotyp.css' : '[name][extname]'),
       },
     },

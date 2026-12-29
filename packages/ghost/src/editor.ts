@@ -602,7 +602,7 @@ export function openDefaultEditor(
         output: outputStore.get(),
         ...(session.sourceName ? { sourceName: session.sourceName } : {}),
         ...(session.sourceFile ? { sourceBlob: session.sourceFile } : {}),
-        hideSourceName: redacted,
+        redacted,
       };
       const file = await dependencies.encodeSourceImage(baked, encodeOptions);
       bus.emit('process', { dest: file });

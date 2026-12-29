@@ -48,8 +48,11 @@ export interface EncodeOptions {
    * always stripped (the canvas re-encode strips unconditionally).
    */
   readonly sourceBlob?: Blob;
-  /** Give the file a random name. Set when part of the picture was redacted. */
-  readonly hideSourceName?: boolean;
+  /**
+   * Part of the picture was redacted: give the file a random name and leave the
+   * source's metadata out, such as where and when it was taken.
+   */
+  readonly redacted?: boolean;
 }
 
 /**
@@ -137,11 +140,12 @@ export async function encodeSourceImage(
     ctx.drawImage(source.bitmap, 0, 0);
   }
   const { blob: baseBlob, mimeType } = await encodeBake(bake, resolvedMime, quality);
-  const name = deriveOutputName(options.sourceName, mimeType, options.hideSourceName);
+  const name = deriveOutputName(options.sourceName, mimeType, options.redacted);
   // EXIF can only be re-attached on JPEG → JPEG; canvas re-encoding strips
   // unconditionally, so this is the only place metadata can survive.
   const shouldPreserveMetadata =
     options.output?.stripMetadata === false &&
+    !options.redacted &&
     mimeType === 'image/jpeg' &&
     source.mimeType === 'image/jpeg' &&
     options.sourceBlob !== undefined;

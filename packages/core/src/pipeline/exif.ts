@@ -138,10 +138,12 @@ function cleanExif(segment: Uint8Array): boolean {
     const ifd1 = view.getUint32(nextIfd, little);
     if (ifd1 !== 0) {
       const thumbnail = entries(ifd1);
-      // Uncompressed thumbnails keep their pixels elsewhere; without a JPEG to erase, drop it all.
-      if (!thumbnail.has(TAG_THUMBNAIL_OFFSET) || thumbnail.has(TAG_STRIP_OFFSETS)) return false;
+      // Without the place and length of a JPEG there is nothing to erase by, and uncompressed
+      // thumbnails keep their pixels elsewhere: leave all metadata out then.
       const start = value(thumbnail.get(TAG_THUMBNAIL_OFFSET));
-      tiff.fill(0, start, start + value(thumbnail.get(TAG_THUMBNAIL_LENGTH)));
+      const length = value(thumbnail.get(TAG_THUMBNAIL_LENGTH));
+      if (start === 0 || length === 0 || thumbnail.has(TAG_STRIP_OFFSETS)) return false;
+      tiff.fill(0, start, start + length);
       view.setUint32(nextIfd, 0, little);
     }
 

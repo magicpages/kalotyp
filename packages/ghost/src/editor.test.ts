@@ -974,7 +974,7 @@ describe('openDefaultEditor (Ghost contract)', () => {
     await new Promise((resolve) => setTimeout(resolve, 10));
     finishReplay();
     await vi.waitFor(() => expect(encode).toHaveBeenCalledOnce());
-    expect(encode.mock.calls[0]?.[1]).toMatchObject({ hideSourceName: true });
+    expect(encode.mock.calls[0]?.[1]).toMatchObject({ redacted: true });
   });
 
   it('keyboard shortcut Ctrl+Z triggers undo', async () => {

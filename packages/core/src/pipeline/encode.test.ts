@@ -3,6 +3,7 @@ import * as bakeCanvas from '../canvas/bake-canvas.js';
 import type { OutputState } from '../output/state.js';
 import type { SourceImage } from '../plugins/utility.js';
 import { canEncodeMime, deriveOutputName, encodeSourceImage, resolveOutputMime } from './encode.js';
+import * as exif from './exif.js';
 import * as webCodecs from './webp/webcodecs-webp.js';
 
 const VP8_MAX_DIMENSION = 16383;
@@ -183,6 +184,27 @@ describe('encodeSourceImage', () => {
     expect(file.type).toBe('image/png');
     expect(canvasEncode).toHaveBeenCalledWith(expect.anything(), 'image/png', 0.7);
   });
+
+  it.each([
+    [false, 1],
+    [true, 0],
+  ])(
+    'keeps the metadata when asked to, but never for a redacted picture (redacted: %s)',
+    async (redacted, copies) => {
+      stubSupport({ 'image/png': true, 'image/jpeg': true });
+      stubCanvas();
+      const copy = vi.spyOn(exif, 'copyJpegExif').mockImplementation(async ({ output }) => output);
+      await encodeSourceImage(
+        { ...sourceOf(800, 600), mimeType: 'image/jpeg' },
+        {
+          output: { mimeChoice: 'auto', quality: 0.9, stripMetadata: false },
+          sourceBlob: new Blob(['photo'], { type: 'image/jpeg' }),
+          redacted,
+        },
+      );
+      expect(copy).toHaveBeenCalledTimes(copies);
+    },
+  );
 });
 
 describe('deriveOutputName', () => {

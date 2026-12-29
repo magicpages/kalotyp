@@ -96,10 +96,12 @@ describe('copyJpegExif', () => {
     expect(bytes).not.toContain(0xaa);
   });
 
-  it('drops all metadata when the thumbnail is not a JPEG it can erase', async () => {
+  it.each<[string, [number, number]]>([
+    ['is not a JPEG', [0x0111, 0x0117]],
+    ['has no length', [0x0201, 0x0103]],
+  ])('drops all metadata when the thumbnail %s, as it could not be erased', async (_why, tags) => {
     const output = makeJpegWithoutExif();
-    const source = makeCameraJpeg([0x0111, 0x0117]);
-    expect(await copyJpegExif({ source, output })).toBe(output);
+    expect(await copyJpegExif({ source: makeCameraJpeg(tags), output })).toBe(output);
   });
 
   it('drops metadata it cannot read', async () => {

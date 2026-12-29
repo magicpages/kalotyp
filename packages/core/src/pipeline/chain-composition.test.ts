@@ -9,6 +9,7 @@ import {
   largestInscribedRect,
   resolveOutputSize,
   rotateClockwise,
+  rotatedOutputSize,
   setFreeAngle,
   setPercent,
   toggleFlip,
@@ -29,24 +30,6 @@ function dimsAfterCrop(state: CropState): Size {
   };
 }
 
-function dimsAfterRotate(state: RotateState, upstream: Size): Size {
-  const angleDeg = effectiveAngleDeg(state);
-  const sub90 = angleDeg - state.quarterTurns * 90;
-  const isQuarterOnly = Math.abs(sub90) < 1e-6;
-  if (isQuarterOnly) {
-    if (state.quarterTurns === 1 || state.quarterTurns === 3) {
-      return { width: upstream.height, height: upstream.width };
-    }
-    return upstream;
-  }
-  const angleRad = (angleDeg * Math.PI) / 180;
-  const inscribed = largestInscribedRect(upstream, angleRad);
-  return {
-    width: Math.max(1, Math.round(inscribed.width)),
-    height: Math.max(1, Math.round(inscribed.height)),
-  };
-}
-
 function dimsAfterFlip(_state: FlipState, upstream: Size): Size {
   return upstream;
 }
@@ -57,7 +40,7 @@ function dimsAfterResize(state: ResizeState, upstream: Size): Size {
 
 function dimsThroughChain(states: ChainStates): Size {
   const afterCrop = dimsAfterCrop(states.crop);
-  const afterRotate = dimsAfterRotate(states.rotate, afterCrop);
+  const afterRotate = rotatedOutputSize(afterCrop, states.rotate);
   const afterFlip = dimsAfterFlip(states.flip, afterRotate);
   return dimsAfterResize(states.resize, afterFlip);
 }
@@ -74,11 +57,11 @@ describe('canonical chain dimensions (crop → rotate → flip → resize)', () 
       },
       rotate: setFreeAngle(initialRotateState(), 45),
       flip: toggleFlip(initialFlipState(), 'horizontal'),
-      resize: setPercent(initialResizeState(), 50),
+      resize: setPercent(initialResizeState(), 50, { width: 1000, height: 1000 }),
     };
 
     expect(dimsAfterCrop(states.crop)).toEqual({ width: 800, height: 600 });
-    expect(dimsAfterRotate(states.rotate, { width: 800, height: 600 })).toEqual({
+    expect(rotatedOutputSize({ width: 800, height: 600 }, states.rotate)).toEqual({
       width: 485,
       height: 364,
     });
@@ -102,7 +85,7 @@ describe('canonical chain dimensions (crop → rotate → flip → resize)', () 
       },
       rotate: initialRotateState(),
       flip: initialFlipState(),
-      resize: setPercent(initialResizeState(), 33.3),
+      resize: setPercent(initialResizeState(), 33.3, { width: 1000, height: 1000 }),
     };
     expect(dimsThroughChain(states)).toEqual({ width: 333, height: 333 });
   });

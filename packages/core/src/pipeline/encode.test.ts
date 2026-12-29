@@ -172,6 +172,31 @@ describe('encodeSourceImage', () => {
     expect(webCodecsEncode).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['image/jpeg', ['fill #ffffff', 'draw']],
+    ['image/png', ['draw']],
+  ] as const)(
+    'puts white under the picture only for a format without transparency (%s)',
+    async (mimeChoice, expected) => {
+      stubSupport({ 'image/png': true, 'image/jpeg': true });
+      stubCanvas();
+      const calls: string[] = [];
+      const ctx = {
+        fillStyle: '',
+        fillRect: () => calls.push(`fill ${ctx.fillStyle}`),
+        drawImage: () => calls.push('draw'),
+      };
+      vi.mocked(bakeCanvas.createBakeCanvas).mockReturnValue({
+        kind: 'offscreen',
+        canvas: { getContext: () => ctx },
+      } as unknown as bakeCanvas.BakeCanvas);
+      await encodeSourceImage(sourceOf(800, 600), {
+        output: { mimeChoice, quality: 0.9, stripMetadata: true },
+      });
+      expect(calls).toEqual(expected);
+    },
+  );
+
   it('saves a PNG when the WebCodecs encoder fails mid-encode', async () => {
     stubSupport({ 'image/png': true }, true);
     const { canvasEncode, webCodecsEncode } = stubCanvas();

@@ -1,7 +1,7 @@
 /**
  * Per-axis scale factors. `lockAspect` makes the editor keep `scaleX === scaleY`.
  * Output pixels are computed at bake time as `round(upstream * scale)`,
- * clamped to `[MIN_DIMENSION, MAX_DIMENSION]`.
+ * kept within the size limits.
  */
 export interface ResizeState {
   readonly scaleX: number;
@@ -20,14 +20,27 @@ export function isResizeNoOp(state: ResizeState): boolean {
   return Math.abs(state.scaleX - 1) < 1e-9 && Math.abs(state.scaleY - 1) < 1e-9;
 }
 
-/** Integer output dimensions for an upstream image, clamped per axis. */
+/** Largest side allowed: 8000 px, or more when the picture is already larger. */
+function maxSide(side: number): number {
+  return Math.max(MAX_DIMENSION, side);
+}
+
+/** The largest scale that keeps both sides within the limit. */
+function maxScale({ width, height }: { readonly width: number; readonly height: number }): number {
+  return Math.min(maxSide(width) / width, maxSide(height) / height);
+}
+
+/** Whole output size for a picture. A locked ratio holds even at the size limit. */
 export function resolveOutputSize(
   state: ResizeState,
   upstream: { readonly width: number; readonly height: number },
 ): { width: number; height: number } {
-  const width = clampInt(Math.round(upstream.width * state.scaleX));
-  const height = clampInt(Math.round(upstream.height * state.scaleY));
-  return { width, height };
+  const locked = state.lockAspect && state.scaleX === state.scaleY;
+  const limit = locked ? maxScale(upstream) : Number.POSITIVE_INFINITY;
+  return {
+    width: clampInt(upstream.width * Math.min(state.scaleX, limit), upstream.width),
+    height: clampInt(upstream.height * Math.min(state.scaleY, limit), upstream.height),
+  };
 }
 
 /** Set width via a pixel value; with `lockAspect` the vertical scale follows. */
@@ -37,10 +50,10 @@ export function setWidthPx(
   upstream: { readonly width: number; readonly height: number },
 ): ResizeState {
   if (upstream.width <= 0) return state;
-  const target = clampInt(Math.round(widthPx));
-  const scaleX = target / upstream.width;
-  const scaleY = state.lockAspect ? scaleX : state.scaleY;
-  return { ...state, scaleX, scaleY };
+  const scale = clampInt(widthPx, upstream.width) / upstream.width;
+  if (!state.lockAspect) return { ...state, scaleX: scale };
+  const both = Math.min(scale, maxScale(upstream));
+  return { ...state, scaleX: both, scaleY: both };
 }
 
 export function setHeightPx(
@@ -49,23 +62,31 @@ export function setHeightPx(
   upstream: { readonly width: number; readonly height: number },
 ): ResizeState {
   if (upstream.height <= 0) return state;
-  const target = clampInt(Math.round(heightPx));
-  const scaleY = target / upstream.height;
-  const scaleX = state.lockAspect ? scaleY : state.scaleX;
-  return { ...state, scaleX, scaleY };
+  const scale = clampInt(heightPx, upstream.height) / upstream.height;
+  if (!state.lockAspect) return { ...state, scaleY: scale };
+  const both = Math.min(scale, maxScale(upstream));
+  return { ...state, scaleX: both, scaleY: both };
 }
 
 /** Uniform percentage change; always touches both axes regardless of `lockAspect`. */
-export function setPercent(state: ResizeState, percent: number): ResizeState {
-  const scale = clampScaleForPercent(percent / 100);
+export function setPercent(
+  state: ResizeState,
+  percent: number,
+  upstream: { readonly width: number; readonly height: number },
+): ResizeState {
+  const scale = Math.min(clampScaleForPercent(percent / 100), maxScale(upstream));
   return { ...state, scaleX: scale, scaleY: scale };
 }
 
-export function setLockAspect(state: ResizeState, locked: boolean): ResizeState {
+export function setLockAspect(
+  state: ResizeState,
+  locked: boolean,
+  upstream: { readonly width: number; readonly height: number },
+): ResizeState {
   if (state.lockAspect === locked) return state;
   if (!locked) return { ...state, lockAspect: false };
   // Average the two scales so neither axis arbitrarily wins on lock.
-  const merged = (state.scaleX + state.scaleY) / 2;
+  const merged = Math.min((state.scaleX + state.scaleY) / 2, maxScale(upstream));
   return { scaleX: merged, scaleY: merged, lockAspect: true };
 }
 
@@ -75,9 +96,10 @@ export function effectivePercent(state: ResizeState): number {
   return Math.round(max * 1000) / 10;
 }
 
-function clampInt(n: number): number {
+/** A whole number of pixels within the limits for a side that starts at `upstream`. */
+function clampInt(n: number, upstream: number): number {
   if (!Number.isFinite(n)) return MIN_DIMENSION;
-  return Math.max(MIN_DIMENSION, Math.min(MAX_DIMENSION, Math.trunc(n)));
+  return Math.max(MIN_DIMENSION, Math.min(Math.trunc(maxSide(upstream)), Math.round(n)));
 }
 
 function clampScaleForPercent(scale: number): number {

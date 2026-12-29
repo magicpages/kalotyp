@@ -3,7 +3,7 @@ import {
   applyClarity,
   applyFinetuneLutAndSaturation,
   applyFinetuneToImageData,
-  boxBlur3x3,
+  boxBlur,
   buildFinetuneLut,
 } from './math.js';
 import { DEFAULT_FINETUNE_STATE } from './state.js';
@@ -120,83 +120,83 @@ describe('applyFinetuneLutAndSaturation', () => {
   });
 });
 
+const grey = (...values: number[]): Uint8ClampedArray<ArrayBuffer> =>
+  new Uint8ClampedArray(values.flatMap((v) => [v, v, v, 255]));
+
+/** Leaves every tone as it is. */
+const SAME_TONES = buildFinetuneLut(DEFAULT_FINETUNE_STATE);
+
 describe('applyClarity', () => {
   it('is a no-op when clarity is zero', () => {
-    const dst = new Uint8ClampedArray([10, 20, 30, 255]);
-    const before = Array.from(dst);
-    applyClarity(dst, new Uint8ClampedArray([5, 15, 25, 255]), 0);
-    expect(Array.from(dst)).toEqual(before);
+    const dst = grey(100);
+    applyClarity(dst, grey(100), grey(80), 0, SAME_TONES);
+    expect(Array.from(dst)).toEqual(Array.from(grey(100)));
   });
 
-  it('positive clarity sharpens (pushes pixels away from blur)', () => {
-    const dst = new Uint8ClampedArray([100, 100, 100, 255]);
-    const blurred = new Uint8ClampedArray([80, 80, 80, 255]);
-    applyClarity(dst, blurred, 50);
-    expect(dst[0]).toBe(110);
-    expect(dst[1]).toBe(110);
-    expect(dst[2]).toBe(110);
+  it('pushes pixels away from their surroundings, or towards them when negative', () => {
+    const sharper = grey(100);
+    applyClarity(sharper, grey(100), grey(80), 50, SAME_TONES);
+    expect(sharper[0]).toBeGreaterThan(100);
+    const softer = grey(100);
+    applyClarity(softer, grey(100), grey(80), -50, SAME_TONES);
+    expect(softer[0]).toBeLessThan(100);
   });
 
-  it('negative clarity softens (pulls pixels toward blur)', () => {
-    const dst = new Uint8ClampedArray([100, 100, 100, 255]);
-    const blurred = new Uint8ClampedArray([80, 80, 80, 255]);
-    applyClarity(dst, blurred, -50);
-    expect(dst[0]).toBe(90);
-    expect(dst[1]).toBe(90);
-    expect(dst[2]).toBe(90);
+  it('changes brightness only, never the tint', () => {
+    const source = new Uint8ClampedArray([120, 90, 60, 255]);
+    const dst = source.slice();
+    applyClarity(dst, source, new Uint8ClampedArray([60, 90, 120, 255]), 50, SAME_TONES);
+    expect((dst[0] ?? 0) - (dst[1] ?? 0)).toBe(30);
+    expect((dst[1] ?? 0) - (dst[2] ?? 0)).toBe(30);
   });
 
-  it('clamps at 0/255 boundaries', () => {
-    const dst = new Uint8ClampedArray([255, 0, 128, 255]);
-    const blurred = new Uint8ClampedArray([100, 100, 128, 255]);
-    applyClarity(dst, blurred, 100);
-    expect(dst[0]).toBe(255);
-    expect(dst[1]).toBe(0);
-    expect(dst[2]).toBe(128);
+  it('stays within 0 and 255', () => {
+    const dst = grey(255, 0);
+    applyClarity(dst, grey(255, 0), grey(100, 100), 100, SAME_TONES);
+    expect(Array.from(dst)).toEqual(Array.from(grey(255, 0)));
   });
 });
 
-describe('boxBlur3x3', () => {
-  it('does not change a uniform image', () => {
-    const w = 4;
-    const h = 4;
-    const src = new Uint8ClampedArray(w * h * 4);
-    for (let i = 0; i < src.length; i += 4) {
-      src[i] = 100;
-      src[i + 1] = 100;
-      src[i + 2] = 100;
-      src[i + 3] = 255;
-    }
-    const tmp = new Uint8ClampedArray(w * h * 4);
-    const dst = new Uint8ClampedArray(w * h * 4);
-    boxBlur3x3(src, tmp, dst, w, h);
-    for (let i = 0; i < dst.length; i += 4) {
-      expect(dst[i]).toBe(100);
-      expect(dst[i + 1]).toBe(100);
-      expect(dst[i + 2]).toBe(100);
-      expect(dst[i + 3]).toBe(255);
-    }
+describe('boxBlur', () => {
+  it('does not change a uniform image, edges included', () => {
+    const src = grey(...Array.from({ length: 16 }, () => 100));
+    const out = boxBlur(src, 4, 4, 2);
+    for (let i = 0; i < out.length; i += 4)
+      expect([out[i], out[i + 1], out[i + 2]]).toEqual([100, 100, 100]);
   });
 
-  it('softens a single bright pixel into a 3×3 region', () => {
-    const w = 5;
-    const h = 5;
-    const src = new Uint8ClampedArray(w * h * 4);
-    for (let i = 3; i < src.length; i += 4) src[i] = 255;
-    const c = (2 * w + 2) * 4;
-    src[c] = 255;
-    src[c + 1] = 255;
-    src[c + 2] = 255;
-    const tmp = new Uint8ClampedArray(w * h * 4);
-    const dst = new Uint8ClampedArray(w * h * 4);
-    boxBlur3x3(src, tmp, dst, w, h);
-    expect(dst[c]).toBeGreaterThan(20);
-    expect(dst[c]).toBeLessThan(40);
-    expect(dst[0]).toBe(0);
+  it('spreads a single bright pixel over its neighbours', () => {
+    const values = Array.from({ length: 25 }, () => 0);
+    values[12] = 255;
+    const out = boxBlur(grey(...values), 5, 5, 1);
+    expect(out[12 * 4]).toBeGreaterThan(20);
+    expect(out[12 * 4]).toBeLessThan(40);
+    expect(out[0]).toBe(0);
   });
 });
 
 describe('applyFinetuneToImageData', () => {
+  it('softens an edge without turning it around when the contrast is low', () => {
+    const edge = { data: grey(80, 80, 80, 180, 180, 180), width: 6, height: 1 };
+    const out = { ...edge, data: edge.data.slice() };
+    applyFinetuneToImageData({ ...DEFAULT_FINETUNE_STATE, contrast: -60, clarity: -80 }, edge, out);
+    const shades = Array.from(out.data).filter((_, i) => i % 4 === 0);
+    expect(shades).toEqual([...shades].sort((a, b) => a - b));
+  });
+
+  it('leaves flat areas alone when clarity is combined with brightness', () => {
+    const flat = { data: grey(...Array.from({ length: 16 }, () => 100)), width: 4, height: 4 };
+    const bright = { ...flat, data: flat.data.slice() };
+    const both = { ...flat, data: flat.data.slice() };
+    applyFinetuneToImageData({ ...DEFAULT_FINETUNE_STATE, brightness: 30 }, flat, bright);
+    applyFinetuneToImageData(
+      { ...DEFAULT_FINETUNE_STATE, brightness: 30, clarity: 100 },
+      flat,
+      both,
+    );
+    expect(Array.from(both.data)).toEqual(Array.from(bright.data));
+  });
+
   it('default state leaves the image unchanged byte-for-byte', () => {
     const baseline = makeRaster(8, 8, (x, y) => [x * 16, y * 16, 0, 255]);
     const dst = makeRaster(8, 8, () => [0, 0, 0, 0]);

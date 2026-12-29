@@ -3,6 +3,7 @@ import {
   bakeCanvasToBlob,
   canvasCanEncodeMime,
   createBakeCanvas,
+  getBakeContext2D,
 } from '../canvas/bake-canvas.js';
 import { clampQuality, DEFAULT_OUTPUT_STATE, type OutputState } from '../output/state.js';
 import type { SourceImage } from '../plugins/utility.js';
@@ -130,15 +131,13 @@ export async function encodeSourceImage(
   const quality = clampQuality(outputState.quality);
   const resolvedMime = await resolveOutputMime(outputState, source);
   const bake = createBakeCanvas(source.width, source.height);
-  if (bake.kind === 'offscreen') {
-    const ctx = bake.canvas.getContext('2d');
-    if (!ctx) throw new Error('2D canvas context is not available');
-    ctx.drawImage(source.bitmap, 0, 0);
-  } else {
-    const ctx = bake.canvas.getContext('2d');
-    if (!ctx) throw new Error('2D canvas context is not available');
-    ctx.drawImage(source.bitmap, 0, 0);
+  const ctx = getBakeContext2D(bake);
+  if (resolvedMime === 'image/jpeg') {
+    // JPEG has no clear areas; left alone they come out black.
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, source.width, source.height);
   }
+  ctx.drawImage(source.bitmap, 0, 0, source.width, source.height);
   const { blob: baseBlob, mimeType } = await encodeBake(bake, resolvedMime, quality);
   const name = deriveOutputName(options.sourceName, mimeType, options.redacted);
   // EXIF can only be re-attached on JPEG → JPEG; canvas re-encoding strips

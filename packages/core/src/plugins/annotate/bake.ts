@@ -21,25 +21,29 @@ export { SYSTEM_FONT_STACK } from './fonts.js';
 const FONT_LOAD_TIMEOUT_MS = 400;
 
 /**
- * Ensure every font face used by the text shapes is loaded before bake, so the
- * baked output matches the on-screen preview. Bounded by a timeout and a
- * no-op where `document.fonts` is unavailable (jsdom / worker / OffscreenCanvas).
+ * Ensure every font face used by the text shapes is loaded, for the letters in
+ * them (a web font comes in parts, one for each script), so the baked
+ * output matches the on-screen preview. Bounded by a timeout and a no-op where
+ * `document.fonts` is unavailable (jsdom / worker / OffscreenCanvas).
  */
-// Exported for unit testing the font-await behaviour; not part of the public
-// API surface (intentionally absent from index.ts).
-export async function awaitFontsForBake(shapes: ReadonlyArray<Shape>): Promise<void> {
+export async function loadShapeFonts(
+  shapes: ReadonlyArray<Shape>,
+  timeoutMs = FONT_LOAD_TIMEOUT_MS,
+): Promise<void> {
   if (typeof document === 'undefined' || !('fonts' in document)) return;
-  const specs = new Set<string>();
+  const specs = new Map<string, string>();
   for (const shape of shapes) {
-    if (shape.kind === 'text') specs.add(cssFontString(normalizeTextShape(shape)));
+    if (shape.kind !== 'text') continue;
+    const spec = cssFontString(normalizeTextShape(shape));
+    specs.set(spec, (specs.get(spec) ?? '') + shape.text);
   }
   if (specs.size === 0) return;
-  const timeout = new Promise<void>((resolve) => setTimeout(resolve, FONT_LOAD_TIMEOUT_MS));
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, timeoutMs));
   // `document.fonts.load` REJECTS when a face is registered (the Bunny CSS
   // parsed) but its woff2 fetch fails — a realistic offline / blocked / flaky
   // case. Swallow it so the bake always proceeds and falls back to the generic
   // family; a font fetch must never break Save or a tab switch.
-  const loaded = Promise.all([...specs].map((spec) => document.fonts.load(spec)))
+  const loaded = Promise.all([...specs].map(([spec, text]) => document.fonts.load(spec, text)))
     .then(() => document.fonts.ready)
     .then(() => undefined)
     .catch(() => undefined);
@@ -54,7 +58,7 @@ export async function bakeAnnotate(
   if (state.shapes.length === 0) return source;
 
   const [, stickerImages] = await Promise.all([
-    awaitFontsForBake(state.shapes),
+    loadShapeFonts(state.shapes),
     awaitStickerImages(state.shapes),
   ]);
 

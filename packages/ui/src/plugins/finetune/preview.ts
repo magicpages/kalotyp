@@ -1,8 +1,7 @@
 import {
-  applyClarity,
-  applyFinetuneLutAndSaturation,
-  boxBlur3x3,
-  buildFinetuneLut,
+  applyFinetuneToImageData,
+  boxBlur,
+  clarityRadius,
   type FinetuneState,
   isFinetuneNoOp,
 } from '@magicpages/kalotyp-core';
@@ -22,7 +21,7 @@ interface PreviewBuffers {
   baseline: Uint8ClampedArray<ArrayBuffer>;
   scratch: Uint8ClampedArray<ArrayBuffer>;
   /** Pre-blurred baseline for clarity; rebuilt with baseline. */
-  blurred: Uint8ClampedArray<ArrayBuffer> | undefined;
+  blurred: Uint8ClampedArray | undefined;
   width: number;
   height: number;
 }
@@ -75,21 +74,19 @@ export function buildFinetunePreviewPipeline(
       return;
     }
 
-    const lut = buildFinetuneLut(state);
-    applyFinetuneLutAndSaturation(buffers.baseline, buffers.scratch, lut, state);
-
+    const { baseline, scratch, width, height } = buffers;
     if (state.clarity !== 0) {
       // Lazy-cached blurred baseline; invalidated on every rebuild.
-      if (!buffers.blurred) {
-        const tmp = new Uint8ClampedArray(buffers.baseline.length);
-        const blurred = new Uint8ClampedArray(buffers.baseline.length);
-        boxBlur3x3(buffers.baseline, tmp, blurred, buffers.width, buffers.height);
-        buffers.blurred = blurred;
-      }
-      applyClarity(buffers.scratch, buffers.blurred, state.clarity);
+      buffers.blurred ??= boxBlur(baseline, width, height, clarityRadius(width, height));
     }
+    applyFinetuneToImageData(
+      state,
+      { data: baseline, width, height },
+      { data: scratch, width, height },
+      buffers.blurred,
+    );
 
-    const imageData = new ImageData(buffers.scratch, buffers.width, buffers.height);
+    const imageData = new ImageData(scratch, width, height);
     ctx.putImageData(imageData, 0, 0);
   }
 

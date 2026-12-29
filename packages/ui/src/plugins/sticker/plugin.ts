@@ -4,6 +4,7 @@ import {
   initialAnnotateState,
   type UtilityPlugin,
 } from '@magicpages/kalotyp-core';
+import { prepareTextFonts } from '../annotate/fonts-loader.js';
 import { createStickerLibrary } from './library.js';
 import { mountStickerUtility } from './mount.js';
 
@@ -41,6 +42,9 @@ export function createStickerPlugin(options: StickerPluginOptions): UtilityPlugi
       });
       return { destroy: () => handle.destroy() };
     },
-    bake: (state, source) => bakeAnnotate({ shapes: state.shapes }, source),
+    async bake({ shapes }, source) {
+      await prepareTextFonts(shapes);
+      return bakeAnnotate({ shapes }, source);
+    },
   };
 }

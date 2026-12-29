@@ -76,6 +76,7 @@ export { type ChainLink, runUtilityChain } from './pipeline/run-chain.js';
 export {
   type AnnotateBakeInput,
   bakeAnnotate,
+  loadShapeFonts,
   paintShape,
 } from './plugins/annotate/bake.js';
 export {
@@ -211,8 +212,9 @@ export {
   applyClarity,
   applyFinetuneLutAndSaturation,
   applyFinetuneToImageData,
-  boxBlur3x3,
+  boxBlur,
   buildFinetuneLut,
+  clarityRadius,
   type RasterImage,
 } from './plugins/finetune/math.js';
 export {
@@ -301,6 +303,7 @@ export {
 } from './plugins/resize/state.js';
 export { bakeRotate } from './plugins/rotate/bake.js';
 export { largestInscribedRect } from './plugins/rotate/inscribe.js';
+export { rotatedOutputSize } from './plugins/rotate/output-size.js';
 export {
   effectiveAngleDeg,
   FREE_ANGLE_MAX,

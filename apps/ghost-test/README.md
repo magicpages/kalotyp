@@ -33,7 +33,6 @@ If the tests that need Ghost show up as skipped, the email or password is missin
 | --- | --- | --- |
 | `GHOST_ADMIN_EMAIL`, `GHOST_ADMIN_PASSWORD` | Your Ghost login | none |
 | `GHOST_BASE_URL` | Where Ghost runs | `http://localhost:2368` |
-| `KALOTYP_JS_URL`, `KALOTYP_CSS_URL` | Where Ghost loads Kalotyp from | `http://localhost:5174/kalotyp.js` and `.css` |
 
 ## What the tests cover
 

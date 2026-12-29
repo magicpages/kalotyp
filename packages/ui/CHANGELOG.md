@@ -1,5 +1,20 @@
 # @magicpages/kalotyp-ui
 
+## 0.4.0
+
+### Patch Changes
+
+- 7a9947c: Clarity only sharpens or softens detail. Combined with brightness, contrast, exposure or gamma it also brightened or darkened flat areas. Its radius now follows the picture size, so the preview is closer to the saved picture on large photos. In core, `boxBlur` and `clarityRadius` replace `boxBlur3x3`, and `applyClarity` takes the unadjusted pixels and the tone table as well.
+- b51402d: Crop and touch work as expected. With a fixed ratio, dragging an edge resizes the crop evenly from that edge. A pinch zooms wherever it starts, including on the crop box or a drawing, and no longer moves what is under the first finger. Two fingers moving side by side pan without zoom jitter. After pressing a drawing, the arrow keys move it; on the tab bar they only switch tabs.
+- b0dd148: Redaction now hides what it covers. Blur left large text readable on big photos, and see-through pictures showed the original through blur and pixelation; both are averaged down far enough now. A redacted picture is saved under a random file name, because the old name led to the original file, and always without the original's metadata, such as where it was taken. With "strip metadata" turned off, a saved JPEG no longer keeps the embedded thumbnail and maker note, which can show the picture before it was cropped or redacted.
+- d752ea6: Saved pictures come out right in four more cases. Straightening a photo that was turned by 90 degrees keeps the full frame instead of a small cut-out. See-through areas turn white in a JPEG, not black. Resizing with the ratio locked no longer distorts the picture at the 8000 px limit. Text waits up to a few seconds for its web font, so a slow connection no longer saves it in the system font. In core, `setPercent` and `setLockAspect` take the size of the picture.
+- Updated dependencies [7a9947c]
+- Updated dependencies [b51402d]
+- Updated dependencies [9bee5da]
+- Updated dependencies [b0dd148]
+- Updated dependencies [d752ea6]
+  - @magicpages/kalotyp-core@0.4.0
+
 ## 0.3.0
 
 ### Minor Changes

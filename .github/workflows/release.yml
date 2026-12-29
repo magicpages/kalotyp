@@ -52,32 +52,28 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # Trusted Publishing needs a recent npm. Node 22 ships one new enough,
-      # but pin-bump defensively so provenance + OIDC are always available.
-      - name: Ensure npm supports trusted publishing
-        run: npm install -g npm@latest
+      # Trusted Publishing needs npm 11.5.1 or newer, and Node 26 ships npm 11.
+      # Pinned to a major: npm 12 changed `npm info --json`, and an unpinned
+      # upgrade broke this job once already.
+      - name: Update npm
+        run: npm install -g npm@12
 
       - name: Build
         run: pnpm build
 
       - name: Create Version PR or publish
         id: changesets
-        # Pinned to v1 deliberately. changesets/action v2 requires Changesets
-        # CLI v3 and renamed every input (version -> version-script, publish ->
-        # publish-script, commit -> commit-message, title -> pr-title); this repo
-        # is on CLI 2.31.0, so v2 fails the job outright. Move to v2 only as part
-        # of the CLI v3 upgrade, renaming the inputs below in the same change.
-        uses: changesets/action@v1
+        # v2 needs Changesets CLI v3. Upgrade the two together.
+        uses: changesets/action@v2
         with:
           # `pnpm run …`, not `pnpm version` — the latter is pnpm's built-in
           # version command (it just prints versions) and would never run the
           # changeset-version script, leaving the Version PR with an empty diff.
-          version: pnpm run version
-          publish: pnpm run release
-          commit: "chore: version packages"
-          title: "chore: version packages"
+          version-script: pnpm run version
+          publish-script: pnpm run release
+          commit-message: "chore: version packages"
+          pr-title: "chore: version packages"
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # OIDC is present in CI, so provenance can be generated here. (Locally
           # this is left unset / false, since a local publish has no provider.)
           NPM_CONFIG_PROVENANCE: "true"

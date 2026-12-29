@@ -19,6 +19,8 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    // Node 25+ has its own `localStorage`, which hides the one from jsdom.
+    execArgv: ['--no-experimental-webstorage'],
     globals: false,
     include: ['src/**/*.test.ts'],
   },

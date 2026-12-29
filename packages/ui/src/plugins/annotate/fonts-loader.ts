@@ -27,7 +27,7 @@ let listing: Promise<void> | undefined;
 
 /**
  * Ask for the fonts, once for the whole page. Resolves when the browser knows them, though
- * their files only load once a text uses them, or when that failed or took too long.
+ * their files only load once a text uses them, or when that failed.
  */
 function requestAnnotateFonts(): Promise<void> {
   if (listing && document.getElementById(LINK_ID)) return listing;
@@ -42,7 +42,6 @@ function requestAnnotateFonts(): Promise<void> {
       link.remove();
       resolve();
     });
-    setTimeout(resolve, LONGEST_WAIT_MS);
   });
   document.head.appendChild(link);
   return listing;
@@ -57,7 +56,9 @@ export async function prepareTextFonts(shapes: readonly Shape[]): Promise<void> 
   const isFromService = (shape: Shape): boolean =>
     shape.kind === 'text' && fontDefFor(shape.fontFamily).bunnyName !== null;
   if (!shapes.some(isFromService)) return;
-  await requestAnnotateFonts();
+  // Counted from now: the list may have been on its way since the tab was opened.
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, LONGEST_WAIT_MS));
+  await Promise.race([requestAnnotateFonts(), timeout]);
   await loadShapeFonts(shapes, LONGEST_WAIT_MS);
 }
 

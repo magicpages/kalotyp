@@ -85,6 +85,18 @@ describe('fonts of texts to bake', () => {
     await ready;
   });
 
+  it('are still waited for when the list was asked for long before', async () => {
+    vi.useFakeTimers();
+    ensureAnnotateFontsLoaded();
+    await vi.advanceTimersByTimeAsync(3500);
+    const ready = prepareTextFonts([TEXT]);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(load).not.toHaveBeenCalled();
+    link()?.dispatchEvent(new Event('load'));
+    await ready;
+    expect(load).toHaveBeenCalledOnce();
+  });
+
   it('are asked for again after a failure', async () => {
     const ready = prepareTextFonts([TEXT]);
     link()?.dispatchEvent(new Event('error'));

@@ -24,8 +24,8 @@ import {
   type EllipseShape,
   type FreehandShape,
   HIGHLIGHT_DEFAULT_COLOR,
-  HIGHLIGHT_DEFAULT_STROKE,
   type HighlightShape,
+  highlightStrokeFor,
   mintShapeId,
   normaliseRectExtent,
   type Point,
@@ -267,7 +267,9 @@ export function startFreehandGesture(
   let lastConstrainedEnd: Point = startImage;
   const isHighlight = options.kind === 'highlight';
   const color = isHighlight ? HIGHLIGHT_DEFAULT_COLOR : state.currentStyle.color;
-  const strokeWidth = isHighlight ? HIGHLIGHT_DEFAULT_STROKE : state.currentStyle.strokeWidth;
+  const strokeWidth = isHighlight
+    ? highlightStrokeFor(state.imageSize)
+    : state.currentStyle.strokeWidth;
 
   function paint(points: ReadonlyArray<Point>): void {
     const draft: FreehandShape | HighlightShape = {

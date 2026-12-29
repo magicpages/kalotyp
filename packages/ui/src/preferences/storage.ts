@@ -7,13 +7,11 @@
  * What's persisted:
  *   - Output format and quality (always, no opt-out — saving the
  *     user's preferred output format is universally useful).
- *   - Annotation default style (colour + stroke width) — opt-in via
- *     `rememberAnnotationStyle`.
- *   - Last-used filter preset id — opt-in via `rememberFilter`.
- *   - Last-used frame preset id and colour — opt-in via
- *     `rememberFrame`.
+ *   - The last annotation colour, unless `rememberAnnotationColor` is off.
  *
  * What's *not* persisted:
+ *   - The last filter or frame. Kalotyp used to preselect them, which changed
+ *     the picture as soon as someone opened the tab.
  *   - The current edit (transient session state — undo/redo handles
  *     in-session reverts).
  *   - The image source (Ghost passes a fresh `src` each open).
@@ -36,28 +34,16 @@ export interface KalotypPreferences {
    * survives across sessions like the format and quality do.
    */
   readonly outputStripMetadata: boolean;
-  readonly rememberAnnotationStyle: boolean;
-  readonly rememberFilter: boolean;
-  readonly rememberFrame: boolean;
+  readonly rememberAnnotationColor: boolean;
   readonly lastAnnotationColor: string;
-  readonly lastAnnotationStrokeWidth: number;
-  readonly lastFilterPresetId: string | null;
-  readonly lastFramePresetId: string | null;
-  readonly lastFrameColor: string;
 }
 
 export const DEFAULT_PREFERENCES: KalotypPreferences = {
   outputMimeChoice: 'auto',
   outputQuality: 0.85,
   outputStripMetadata: true,
-  rememberAnnotationStyle: true,
-  rememberFilter: true,
-  rememberFrame: true,
+  rememberAnnotationColor: true,
   lastAnnotationColor: '#ff3b30',
-  lastAnnotationStrokeWidth: 4,
-  lastFilterPresetId: null,
-  lastFramePresetId: null,
-  lastFrameColor: '#000000',
 };
 
 /**
@@ -153,53 +139,21 @@ function mergeWithDefaults(partial: Partial<KalotypPreferences>): KalotypPrefere
     typeof partial.outputStripMetadata === 'boolean'
       ? partial.outputStripMetadata
       : DEFAULT_PREFERENCES.outputStripMetadata;
-  const rememberAnnotationStyle =
-    typeof partial.rememberAnnotationStyle === 'boolean'
-      ? partial.rememberAnnotationStyle
-      : DEFAULT_PREFERENCES.rememberAnnotationStyle;
-  const rememberFilter =
-    typeof partial.rememberFilter === 'boolean'
-      ? partial.rememberFilter
-      : DEFAULT_PREFERENCES.rememberFilter;
-  const rememberFrame =
-    typeof partial.rememberFrame === 'boolean'
-      ? partial.rememberFrame
-      : DEFAULT_PREFERENCES.rememberFrame;
+  const rememberAnnotationColor =
+    typeof partial.rememberAnnotationColor === 'boolean'
+      ? partial.rememberAnnotationColor
+      : DEFAULT_PREFERENCES.rememberAnnotationColor;
   const lastAnnotationColor =
     typeof partial.lastAnnotationColor === 'string'
       ? partial.lastAnnotationColor
       : DEFAULT_PREFERENCES.lastAnnotationColor;
-  const lastAnnotationStrokeWidth = clampToRange(
-    partial.lastAnnotationStrokeWidth,
-    1,
-    40,
-    DEFAULT_PREFERENCES.lastAnnotationStrokeWidth,
-  );
-  const lastFilterPresetId =
-    partial.lastFilterPresetId === null || typeof partial.lastFilterPresetId === 'string'
-      ? partial.lastFilterPresetId
-      : DEFAULT_PREFERENCES.lastFilterPresetId;
-  const lastFramePresetId =
-    partial.lastFramePresetId === null || typeof partial.lastFramePresetId === 'string'
-      ? partial.lastFramePresetId
-      : DEFAULT_PREFERENCES.lastFramePresetId;
-  const lastFrameColor =
-    typeof partial.lastFrameColor === 'string'
-      ? partial.lastFrameColor
-      : DEFAULT_PREFERENCES.lastFrameColor;
 
   return {
     outputMimeChoice,
     outputQuality,
     outputStripMetadata,
-    rememberAnnotationStyle,
-    rememberFilter,
-    rememberFrame,
+    rememberAnnotationColor,
     lastAnnotationColor,
-    lastAnnotationStrokeWidth,
-    lastFilterPresetId,
-    lastFramePresetId,
-    lastFrameColor,
   };
 }
 

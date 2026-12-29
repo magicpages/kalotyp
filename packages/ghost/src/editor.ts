@@ -9,12 +9,10 @@ import {
   type EncodeOptions,
   EventBus,
   encodeSourceImage,
-  FILTER_PRESETS,
   type FinetuneState,
   type FlipState,
   type FramePresetId,
   type FrameState,
-  findActivePreset,
   History,
   isFinetuneNoOp,
   isFlipNoOp,
@@ -970,67 +968,17 @@ function seedPluginsFromPreferences(
   preferences: KalotypPreferences,
   applyPrefsPatch: (patch: Partial<KalotypPreferences>) => void,
 ): void {
-  if (preferences.rememberAnnotationStyle) {
-    const slot = session.slots.get('annotate');
-    if (slot) {
-      const annotateStore = slot.store as Store<AnnotateState>;
-      annotateStore.update((current) => ({
-        ...current,
-        currentStyle: {
-          ...current.currentStyle,
-          color: preferences.lastAnnotationColor,
-          strokeWidth: preferences.lastAnnotationStrokeWidth,
-        },
-      }));
-      annotateStore.subscribe((state) => {
-        applyPrefsPatch({
-          lastAnnotationColor: state.currentStyle.color,
-          lastAnnotationStrokeWidth: state.currentStyle.strokeWidth,
-        });
-      });
-    }
-  }
-
-  if (preferences.rememberFilter && preferences.lastFilterPresetId !== null) {
-    // Filter shares the finetune slot's store. Setting finetune state
-    // makes the filter strip pick up the active preset via
-    // `findActivePreset` on its next paint.
-    const finetuneSlot = session.slots.get('finetune');
-    const preset = FILTER_PRESETS.find((p) => p.id === preferences.lastFilterPresetId);
-    if (finetuneSlot && preset) {
-      const finetuneStore = finetuneSlot.store as Store<FinetuneState>;
-      finetuneStore.update(() => preset.state);
-    }
-  }
-  if (preferences.rememberFilter) {
-    const finetuneSlot = session.slots.get('finetune');
-    if (finetuneSlot) {
-      const finetuneStore = finetuneSlot.store as Store<FinetuneState>;
-      finetuneStore.subscribe((state) => {
-        const active = findActivePreset(state);
-        applyPrefsPatch({ lastFilterPresetId: active?.id ?? null });
-      });
-    }
-  }
-
-  if (preferences.rememberFrame) {
-    const slot = session.slots.get('frame');
-    if (slot) {
-      const frameStore = slot.store as Store<FrameState>;
-      if (preferences.lastFramePresetId) {
-        frameStore.update(() => ({
-          presetId: preferences.lastFramePresetId as FrameState['presetId'],
-          color: preferences.lastFrameColor,
-        }));
-      }
-      frameStore.subscribe((state) => {
-        applyPrefsPatch({
-          lastFramePresetId: state.presetId,
-          lastFrameColor: state.color,
-        });
-      });
-    }
-  }
+  if (!preferences.rememberAnnotationColor) return;
+  const slot = session.slots.get('annotate');
+  if (!slot) return;
+  const annotateStore = slot.store as Store<AnnotateState>;
+  annotateStore.update((current) => ({
+    ...current,
+    currentStyle: { ...current.currentStyle, color: preferences.lastAnnotationColor },
+  }));
+  annotateStore.subscribe((state) => {
+    applyPrefsPatch({ lastAnnotationColor: state.currentStyle.color });
+  });
 }
 
 function resolveFrameLabels(

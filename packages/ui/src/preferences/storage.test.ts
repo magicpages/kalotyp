@@ -69,7 +69,7 @@ describe('loadPreferences / savePreferences', () => {
     const prefs = loadPreferences('site-a');
     expect(prefs.outputMimeChoice).toBe('image/jpeg');
     expect(prefs.outputQuality).toBe(DEFAULT_PREFERENCES.outputQuality);
-    expect(prefs.rememberAnnotationStyle).toBe(DEFAULT_PREFERENCES.rememberAnnotationStyle);
+    expect(prefs.rememberAnnotationColor).toBe(DEFAULT_PREFERENCES.rememberAnnotationColor);
   });
 
   it('returns defaults on a corrupt JSON payload', () => {

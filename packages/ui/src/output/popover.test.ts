@@ -34,17 +34,16 @@ function open(initial: Partial<KalotypPreferences> = {}) {
 afterEach(() => document.body.replaceChildren());
 
 describe('save settings', () => {
-  it('stores what the editor should remember', () => {
+  it('stores whether to remember the annotation color', () => {
     const { box, preferences } = open();
-    box('Last filter')?.click();
-    expect(preferences().rememberFilter).toBe(false);
-    expect(preferences().rememberFrame).toBe(true);
+    box('annotation color')?.click();
+    expect(preferences().rememberAnnotationColor).toBe(false);
   });
 
   it('shows the defaults again after a reset', () => {
-    const { host, box } = open({ rememberFrame: false });
-    expect(box('Last frame')?.checked).toBe(false);
+    const { host, box } = open({ rememberAnnotationColor: false });
+    expect(box('annotation color')?.checked).toBe(false);
     host.querySelector<HTMLButtonElement>('.kalotyp-output-reset')?.click();
-    expect(box('Last frame')?.checked).toBe(true);
+    expect(box('annotation color')?.checked).toBe(true);
   });
 });

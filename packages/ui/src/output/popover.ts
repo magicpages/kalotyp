@@ -21,7 +21,7 @@ export interface OpenOutputPopoverOptions {
   readonly host: HTMLElement;
   readonly anchor: HTMLElement;
   readonly store: Store<OutputState>;
-  /** The "remember for next time" switches. The output settings live in `store`. */
+  /** What isn't an output setting; those live in `store`. */
   readonly preferences: {
     get(): KalotypPreferences;
     update(patch: Partial<KalotypPreferences>): void;
@@ -33,12 +33,6 @@ export interface OpenOutputPopoverOptions {
 export interface OutputPopoverHandle {
   close(): void;
 }
-
-const REMEMBER_CHOICES = [
-  { key: 'rememberAnnotationStyle', label: 'Annotation color and width' },
-  { key: 'rememberFilter', label: 'Last filter' },
-  { key: 'rememberFrame', label: 'Last frame' },
-] as const;
 
 interface FormatChoice {
   readonly value: OutputMimeChoice;
@@ -161,29 +155,16 @@ export function openOutputPopover(options: OpenOutputPopoverOptions): OutputPopo
   metadataHint.className = 'kalotyp-output-metadata-hint';
   metadataHint.setAttribute('aria-live', 'polite');
 
-  const remember = document.createElement('fieldset');
-  remember.className = 'kalotyp-output-remember';
-  const rememberTitle = document.createElement('legend');
-  rememberTitle.textContent = 'Remember for next time';
-  remember.appendChild(rememberTitle);
-  const rememberBoxes = REMEMBER_CHOICES.map(({ key, label }) => {
-    const row = document.createElement('label');
-    row.className = 'kalotyp-output-metadata-row';
-    const checkbox = document.createElement('input');
-    checkbox.type = 'checkbox';
-    checkbox.className = 'kalotyp-output-metadata-checkbox';
-    checkbox.addEventListener('change', () => {
-      options.preferences.update({ [key]: checkbox.checked });
-    });
-    row.append(checkbox, label);
-    remember.appendChild(row);
-    return { key, checkbox };
+  const rememberRow = document.createElement('label');
+  rememberRow.className = 'kalotyp-output-metadata-row';
+  const rememberCheckbox = document.createElement('input');
+  rememberCheckbox.type = 'checkbox';
+  rememberCheckbox.className = 'kalotyp-output-metadata-checkbox';
+  rememberCheckbox.checked = options.preferences.get().rememberAnnotationColor;
+  rememberCheckbox.addEventListener('change', () => {
+    options.preferences.update({ rememberAnnotationColor: rememberCheckbox.checked });
   });
-  function syncRemember(): void {
-    const current = options.preferences.get();
-    for (const { key, checkbox } of rememberBoxes) checkbox.checked = current[key];
-  }
-  syncRemember();
+  rememberRow.append(rememberCheckbox, 'Remember the last annotation color');
 
   const footer = document.createElement('footer');
   footer.className = 'kalotyp-output-footer';
@@ -194,7 +175,7 @@ export function openOutputPopover(options: OpenOutputPopoverOptions): OutputPopo
   resetButton.textContent = 'Reset to defaults';
   resetButton.addEventListener('click', () => {
     options.preferences.reset();
-    syncRemember();
+    rememberCheckbox.checked = options.preferences.get().rememberAnnotationColor;
   });
 
   const doneButton = document.createElement('button');
@@ -211,7 +192,7 @@ export function openOutputPopover(options: OpenOutputPopoverOptions): OutputPopo
   body.appendChild(qualityLabel);
   body.appendChild(metadataRow);
   body.appendChild(metadataHint);
-  body.appendChild(remember);
+  body.appendChild(rememberRow);
   body.appendChild(footer);
 
   anchor.setAttribute('aria-expanded', 'true');

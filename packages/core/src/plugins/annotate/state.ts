@@ -280,12 +280,41 @@ export function createCenteredSticker(
   };
 }
 
-export function defaultStylePalette(): StylePalette {
+/**
+ * Line width and text size are in picture pixels, so a fixed default is fine on
+ * a small picture and hardly visible on a photo. Scale them with the shorter
+ * side; small pictures keep the plain defaults.
+ */
+function scaled(
+  imageSize: { readonly width: number; readonly height: number } | undefined,
+  share: number,
+  min: number,
+  max: number,
+): number {
+  if (!imageSize) return min;
+  return Math.min(
+    max,
+    Math.max(min, Math.round(Math.min(imageSize.width, imageSize.height) * share)),
+  );
+}
+
+/** Highlighter width for a picture of this size. */
+export function highlightStrokeFor(imageSize: {
+  readonly width: number;
+  readonly height: number;
+}): number {
+  return scaled(imageSize, 0.03, HIGHLIGHT_DEFAULT_STROKE, 40);
+}
+
+export function defaultStylePalette(imageSize?: {
+  readonly width: number;
+  readonly height: number;
+}): StylePalette {
   return {
     color: DEFAULT_PALETTE_COLOR,
-    strokeWidth: DEFAULT_STROKE_WIDTH,
+    strokeWidth: scaled(imageSize, 0.006, DEFAULT_STROKE_WIDTH, 40),
     fillColor: null,
-    fontSize: TEXT_DEFAULT_FONT_SIZE,
+    fontSize: scaled(imageSize, 0.06, TEXT_DEFAULT_FONT_SIZE, 400),
     fontFamily: DEFAULT_FONT_KEY,
     fontWeight: 'normal',
     fontStyle: 'normal',
@@ -324,7 +353,7 @@ export function initialAnnotateState(input: InitialAnnotateStateInput): Annotate
     shapes: [],
     selectedId: null,
     activeTool: 'select',
-    currentStyle: defaultStylePalette(),
+    currentStyle: defaultStylePalette(input.imageSize),
     imageSize: input.imageSize,
     nextShapeNumber: 1,
   };

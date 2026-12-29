@@ -107,8 +107,8 @@ for (const size of [
     await page.locator('.kalotyp-button-output-settings').click();
     const surface = page.locator('.kalotyp-output-popover .kalotyp-nested-surface');
     await expect(surface).toBeInViewport({ ratio: 1 });
-    await page.getByLabel('Last filter').click();
-    await expect(page.getByLabel('Last filter')).not.toBeChecked();
+    await page.getByLabel('Remember the last annotation color').click();
+    await expect(page.getByLabel('Remember the last annotation color')).not.toBeChecked();
   });
 }
 
@@ -126,4 +126,28 @@ test('Escape deselects on a page that stops the key, like Ghost does', async ({ 
   // With nothing left to close, the editor stays open.
   await page.keyboard.press('Escape');
   await expect(page.locator('.pintura-editor')).toBeVisible();
+});
+
+test("looking at a tab never changes the next picture", async ({ page }) => {
+  await openEditor(page, { width: 1280, height: 800 });
+  await tool(page, 'filter').click();
+  await page.locator('.kalotyp-filter-thumb[data-preset-id="mono"]').click();
+  await tool(page, 'frame').click();
+  await page.locator('.kalotyp-frame-thumb[data-preset-id="polaroid"]').click();
+  // Preferences are written a moment after a change.
+  await page.waitForTimeout(400);
+  await page.locator('.kalotyp-button-export').click();
+  await expect(page.locator('.pintura-editor')).toHaveCount(0);
+
+  await openEditor(page, { width: 1280, height: 800 });
+  for (const id of TOOLS) await tool(page, id).click();
+  await expect(page.locator('.kalotyp-frame-thumb[data-preset-id="none"]')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
+  await tool(page, 'filter').click();
+  await expect(page.locator('.kalotyp-filter-thumb[data-preset-id="none"]')).toHaveAttribute(
+    'aria-checked',
+    'true',
+  );
 });

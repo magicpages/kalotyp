@@ -94,18 +94,6 @@
   border-color: var(--kalotyp-border);
 }
 
-.kalotyp-output-remember {
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.kalotyp-output-remember legend {
-  padding: 0;
-  font-size: var(--kalotyp-text-size);
-  font-weight: 600;
-}
-
 .kalotyp-output-hint:empty,
 .kalotyp-output-metadata-hint:empty {
   display: none;

@@ -51,6 +51,7 @@ import { type AnnotatePanel, buildAnnotatePanel } from './panel.js';
 import { paintImageLayer, paintLiveLayer, paintMarqueeLayer, paintShapesLayer } from './render.js';
 import { buildSelectionLayer, selectedShapeOf } from './selection.js';
 import { attachShapeKeyboard } from './shape-keyboard.js';
+import { applyColorToShape, applyStrokeWidthToShape, shapeStyle } from './shape-style.js';
 import { buildAnnotateStage } from './stage.js';
 import { buildTextEditor } from './text-editor.js';
 import {
@@ -432,10 +433,12 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     const showText = state.activeTool === 'text' || selectedText !== undefined;
     // Emoji and stickers carry their own colours, so both hide the colour row.
     const showEmoji = selected?.kind === 'emoji' || selected?.kind === 'sticker';
+    // The highlighter always starts yellow; its color can change once it's drawn.
+    const highlighting = state.activeTool === 'highlight' && !selected;
     panel.setControlsMode({
       editing: state.activeTool !== 'select' || selected !== undefined,
       text: showText,
-      emoji: showEmoji,
+      emoji: showEmoji || highlighting,
     });
     if (selectedText) {
       panel.setStyle({
@@ -448,7 +451,8 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
         color: selectedText.color,
       });
     } else {
-      panel.setStyle(state.currentStyle);
+      // The controls show what's selected, not what the next shape will get.
+      panel.setStyle({ ...state.currentStyle, ...(selected ? shapeStyle(selected) : {}) });
     }
   }
 
@@ -660,52 +664,6 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       panel.container.remove();
     },
   };
-}
-
-/**
- * Apply a colour change to an existing shape. Each shape kind has its
- * own colour-bearing field — text uses `color`, rect/ellipse use
- * `strokeColor` (and never overwrite `fillColor` from the style row),
- * arrow/freehand/highlight use `color`. This is the small price the
- * discriminated union charges us for cross-cutting style edits.
- */
-function applyColorToShape(shape: Shape, color: string): Shape {
-  switch (shape.kind) {
-    case 'text':
-      return { ...shape, color };
-    case 'rect':
-    case 'ellipse':
-      return { ...shape, strokeColor: color };
-    case 'arrow':
-    case 'freehand':
-    case 'highlight':
-      return { ...shape, color };
-    case 'emoji':
-    case 'sticker':
-      // Emoji and stickers carry their own colours; the colour controls are
-      // hidden for them, so this is unreachable. Return the shape untouched.
-      return shape;
-  }
-}
-
-function applyStrokeWidthToShape(shape: Shape, strokeWidth: number): Shape {
-  switch (shape.kind) {
-    case 'text':
-      // Text has no stroke width; its size is the font-size stepper in the
-      // text controls. The Width slider is hidden when text is in play, so
-      // this branch is unreachable in practice — leave the shape untouched.
-      return shape;
-    case 'rect':
-    case 'ellipse':
-    case 'arrow':
-    case 'freehand':
-    case 'highlight':
-      return { ...shape, strokeWidth };
-    case 'emoji':
-    case 'sticker':
-      // No stroke for emoji or stickers; the Width control is hidden for them.
-      return shape;
-  }
 }
 
 function normaliseExtent(extent: { x: number; y: number; width: number; height: number }): {

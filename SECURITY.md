@@ -1,30 +1,24 @@
-# Security Policy
+# Security policy
 
-## Reporting a vulnerability
+## Found a security problem?
 
-Please report security issues privately rather than opening a public issue.
+Please don't open a public issue for it. Tell us privately instead:
 
-- Use GitHub's [private vulnerability reporting](https://github.com/magicpages/kalotyp/security/advisories/new) for this repository, **or**
-- Email **jannis@magicpages.co** with the details.
+- through GitHub's [private vulnerability reporting](https://github.com/magicpages/kalotyp/security/advisories/new), or
+- by email to **jannis@magicpages.co**.
 
-We'll acknowledge your report within a few business days and keep you updated on
-the fix. Once a fix is released we're happy to credit you, unless you'd prefer
-to stay anonymous.
+We'll get back to you within a few business days and keep you posted on the fix. Once it's released we're happy to credit you, unless you'd rather stay anonymous.
 
-## Scope
+## What we're most interested in
 
-Kalotyp runs entirely client-side in the browser and ships with **zero runtime
-dependencies** in the published bundle. The most relevant classes of issue:
+Kalotyp runs entirely in the browser, and the published files have no runtime dependencies. These problems matter most:
 
-- DOM-based XSS through image metadata, filenames, or editor option values.
-- Anything that lets a crafted image or option escape the editor's sandbox or
-  exfiltrate data (the editor makes no network requests of its own).
+- Scripts that run because of an image's metadata, its file name or an editor option (DOM-based XSS).
+- An image or option that makes the editor send data somewhere. The only thing Kalotyp loads from another server is the text tool's fonts, from fonts.bunny.net.
+- Something you redacted that can still be recovered from the saved picture.
 
-Dependency-scanner alerts on the repo's **dev/build** tooling (Vite, Vitest,
-Playwright, etc.) do not affect the shipped bundle, since none of it is included
-in `kalotyp.js` / `kalotyp.css`. They're still kept current via Dependabot.
+Scanner alerts about our build and test tools (Vite, Vitest, Playwright and so on) don't affect your site, because none of them end up in `kalotyp.js` or `kalotyp.css`. We keep them up to date with Dependabot anyway.
 
-## Supported versions
+## Which versions get fixes
 
-The latest published release is supported. Fixes are released forward; we don't
-backport to older minor versions.
+The latest release. We don't backport fixes to older versions, so updating is the way to get them.

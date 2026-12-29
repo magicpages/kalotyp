@@ -1,138 +1,97 @@
 # Kalotyp
 
-> An open-source image editor for Ghost.
-> *From Greek* kalos *(beautiful) +* typos *(impression). Pronounced* /kaˈloʊ.tɪp/
+Kalotyp is a free, open-source image editor for [Ghost](https://ghost.org). Once it's installed, you can crop a photo, add an arrow or hide a phone number without leaving your post.
 
-Kalotyp is a focused, MIT-licensed image editor that drops into Ghost CMS.
-Self-hosted Ghost users can install it through **Settings → Integrations → Pintura** by uploading the Kalotyp JS and CSS files — no changes to Ghost itself.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/crop-dark.webp">
+  <img src="docs/images/crop-light.webp" alt="Kalotyp open in Ghost, cropping a mountain photo to 16:9">
+</picture>
 
-![The Kalotyp editor open on the crop tool, following Ghost admin's dark mode](docs/kalotyp-editor.png)
+The name comes from the Greek *kalos* (beautiful) and *typos* (impression). Say it like "KAL-oh-tip".
 
-## Features
+## Using it
 
-Nine tools, matching Ghost admin's look and feel:
+Hover over an image in your post and click the pencil. Kalotyp opens, you make your changes, and **Save and close** puts the edited picture back in your post.
 
-- **Crop** — drag handles or pick a ratio (Square, 16:9, 4:3, and more), with exact pixel inputs.
-- **Rotate** & **Flip** — straighten or mirror the image.
-- **Filter** & **Finetune** — one-click looks plus brightness/contrast/saturation/sharpen adjustments.
-- **Annotate** — text (web fonts, bold/italic, alignment), rectangles, ellipses, arrows, freehand and highlighter.
-- **Sticker** — the EU AI-content labels ("AI", "AI generated", "AI modified") in four colourways, emoji from a searchable picker, and your own logos or images, saved in the browser. Stickers move, resize and rotate. The browser keys your uploads by where the edited image is served from (its origin plus the Ghost root), so images on another host, such as a CDN, get a separate library even on the same site.
-- **Redact** — black-box or blur over sensitive areas.
-- **Resize** & **Frame** — set output dimensions or add a coloured border.
+![A Ghost post with the pencil button in the top right corner of the feature image](docs/images/edit-button.webp)
 
-Plus:
+It works on feature images, on images inside your posts, and on most other places where Ghost lets you upload a picture.
 
-- **Follows Ghost's light/dark mode** automatically — it mirrors the admin's Night Shift setting with no configuration.
-- **WYSIWYG** — the on-screen preview is byte-for-byte what the saved image bakes.
-- **Keyboard-accessible** — every tool can be placed, nudged, and sized without a mouse.
-- **Tiny and private** — ~69 KB gzipped, no telemetry, no third-party calls beyond the optional web fonts.
+## What you can do with it
 
-## Install
+### Point something out
 
-In Ghost admin, go to **Settings → Integrations → Pintura** and toggle the
-integration on. The two fields in that modal are **file uploads**, so the normal
-setup is to upload the build files (Option A). If you'd rather have Ghost pull
-the files from a CDN, point it there through Ghost's config instead (Option B).
+Add text, arrows, boxes, circles, highlights or a freehand scribble. You can move and change them until you save.
 
-> "Pintura" here is the name of Ghost's built-in image-editor integration slot,
-> not a reference to any particular editor. Kalotyp is an independent project and
-> is not affiliated with or endorsed by that editor; it simply implements the
-> integration interface Ghost exposes under this name.
+![White text and an arrow pointing at a mountain peak](docs/images/annotate.webp)
 
-### Option A — Upload the files
+### Hide something private
 
-Download `kalotyp.js` and `kalotyp.css` from the
-[latest release](https://github.com/magicpages/kalotyp/releases/latest) (or build
-them locally with `pnpm build`), then upload both in the integration modal — the
-JS field takes `kalotyp.js`, the CSS field takes `kalotyp.css`. That's the entire
-setup — no changes to Ghost itself.
+Drag a box over a name, an address or a booking code, then pixelate it, blur it or paint it over. For anything sensitive, use Solid fill.
 
-### Option B — Serve from a CDN (config override)
+![A boarding pass with the name pixelated, the booking code blurred and the ticket number blacked out](docs/images/redact.webp)
 
-The upload fields don't accept a URL, but Ghost's runtime config can override
-where it loads the editor from. Toggle the integration on in the admin, then set
-the JS and CSS URLs in **one** of these two places and restart Ghost:
+The hidden part is really gone from the saved picture. Kalotyp also removes the photo's metadata and gives the file a random name. The picture you first uploaded stays on your Ghost server, though, so anyone who already has its link can still open it.
 
-- **Environment variables** — `pintura__js` and `pintura__css` (Ghost maps the
-  double underscore to nested config keys):
+### Change the mood
 
-  ```bash
-  pintura__js=https://cdn.jsdelivr.net/npm/@magicpages/kalotyp/dist/kalotyp.js
-  pintura__css=https://cdn.jsdelivr.net/npm/@magicpages/kalotyp/dist/kalotyp.css
-  ```
+Pick one of six filters, or adjust brightness, contrast, saturation, exposure, clarity and gamma yourself.
 
-- **`config.production.json`** — a `pintura` block with `js` and `css` keys:
+![The filter tab with a black and white version of the photo](docs/images/filter.webp)
 
-  ```json
-  {
-    "pintura": {
-      "js": "https://cdn.jsdelivr.net/npm/@magicpages/kalotyp/dist/kalotyp.js",
-      "css": "https://cdn.jsdelivr.net/npm/@magicpages/kalotyp/dist/kalotyp.css"
-    }
-  }
-  ```
+### Add a sticker
 
-Every published release is served automatically from
-[jsDelivr](https://www.jsdelivr.com/), a free, GDPR-compliant, multi-CDN that
-doesn't log personal data. These URLs always serve the latest published release;
-pin an exact version (e.g. `@magicpages/kalotyp@0.2.3/dist/kalotyp.js`) if you'd
-rather upgrade deliberately. The same files are mirrored on
-[unpkg](https://unpkg.com/) at
-`https://unpkg.com/@magicpages/kalotyp/dist/kalotyp.js` if you prefer.
+There are ready-made labels for AI-generated and AI-modified images, a searchable emoji picker, and room for your own logo.
 
-### Fonts & privacy
+![An "AI modified" label in the corner of a photo](docs/images/sticker.webp)
 
-The text annotation tool offers the same web fonts Ghost's own admin uses,
-loaded at runtime from [fonts.bunny.net](https://fonts.bunny.net) — a
-GDPR-friendly, privacy-focused font CDN. No font bytes are bundled, and nothing
-is sent to Magic Pages. If the CDN is unreachable (offline, strict CSP, or
-air-gapped install), the editor falls back to the system font and keeps working;
-saved images bake with whatever font is available. To allow the fonts under a
-content-security policy, permit `fonts.bunny.net` in `style-src`/`font-src`.
+### And the basics
 
-The Sticker tab's emoji work out of the box with **no extra assets** — emoji
-render with the operating system's native colour-emoji font, both in the picker
-and when baked into the image. Nothing is bundled and nothing is fetched from a
-third party, so the 2-file setup above (upload `kalotyp.js` + `kalotyp.css`) is
-all you need, and there's no CSP or hosting to configure.
+You can also rotate, flip, resize and frame your pictures. All of it works on a phone and with just a keyboard, and the editor follows Ghost's light or dark mode.
 
-Because the OS emoji fonts are bitmap on macOS/iOS (Apple Color Emoji) and
-Android/Linux (Noto), a glyph drawn larger than its native size would blur — so
-sticker size is capped (see `EMOJI_MAX_SIZE`) to keep emoji crisp. The emoji
-themselves look like whatever platform the editor runs on; the saved image bakes
-those pixels, so viewers see a consistent result regardless of their device.
+<img src="docs/images/phone.webp" alt="Kalotyp on a phone" width="300">
 
-## Repository layout
+## Install it
 
-```
-kalotyp/
-├── packages/
-│   ├── core/    # framework-agnostic editor engine
-│   ├── ui/      # default UI
-│   └── ghost/   # Ghost adapter — produces dist/kalotyp.js + kalotyp.css
-└── apps/
-    ├── playground/   # standalone dev harness (no Ghost needed)
-    └── ghost-test/   # docker-compose Ghost + Playwright E2E
-```
+If your site is hosted with [Magic Pages](https://www.magicpages.co), Kalotyp is already there. If you host Ghost yourself, it takes two files:
 
-## Local development
+1. Download [`kalotyp.js`](https://github.com/magicpages/kalotyp/releases/latest/download/kalotyp.js) and [`kalotyp.css`](https://github.com/magicpages/kalotyp/releases/latest/download/kalotyp.css).
+2. In Ghost, go to **Settings → Integrations → Pintura** and turn it on.
+3. Upload `kalotyp.js` as the script and `kalotyp.css` as the styles.
+
+Open a post, hover over an image, and the pencil is there. To update later, upload the two new files the same way.
+
+Prefer to load the files from a CDN, so you don't have to upload them again for each update? [Here's how](docs/configuration.md).
+
+> **Why does it say Pintura?** That's the name Ghost gave its slot for image editors. Kalotyp is an independent project. It isn't affiliated with or endorsed by Pintura.
+
+## Your pictures stay yours
+
+Editing happens in your browser. The picture only goes to your own Ghost site, when you save. There's no tracking.
+
+Kalotyp removes metadata such as the GPS location when you save. To keep it, click the arrow next to **Save and close**. That works for JPEGs you save as JPEG, as long as you haven't redacted anything. You can pick a different file format and quality there, too.
+
+The one thing it loads from elsewhere is a set of fonts for the text tool. They come from [Bunny Fonts](https://fonts.bunny.net), and only when you open the Annotate tab.
+
+## Something not working?
+
+[Open an issue](https://github.com/magicpages/kalotyp/issues) and tell us what you did and what happened. A screenshot helps a lot. If you've found a security problem, please [report it privately](SECURITY.md).
+
+One limit to know about: Kalotyp won't open pictures larger than 120 megapixels, or wider or taller than 16,384 pixels. It shows a message when that happens.
+
+## For developers
+
+You need Node.js and pnpm. No Ghost required:
 
 ```bash
 pnpm install
-pnpm dev       # starts the playground at http://localhost:5173
-pnpm build     # produces packages/ghost/dist/kalotyp.{js,css}
-pnpm test
-pnpm typecheck
-pnpm lint
-pnpm size      # checks the gzipped bundle stays under 300KB
+pnpm dev    # opens a playground at http://localhost:5173
 ```
 
-## Contributing
+The code is split into three packages: `packages/core` does the image work, `packages/ui` is what you see, and `packages/ghost` connects both to Ghost and builds the two files. Together they're about 88 KB gzipped, with no runtime dependencies.
 
-Please read [`CONTRIBUTING.md`](./CONTRIBUTING.md) before opening a pull
-request. Kalotyp is built clean-room — that section in particular is
-non-negotiable.
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) before you open a pull request, especially the clean-room policy. [How Ghost talks to the editor](docs/ghost-contract.md) is written down as well.
 
 ## License
 
-MIT. See [`LICENSE`](./LICENSE).
+[MIT](LICENSE). Use it, change it, share it.

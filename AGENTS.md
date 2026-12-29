@@ -168,7 +168,7 @@ Preferences modal (LocalStorage, scoped by origin + Ghost content-root); and the
 Non-negotiable for the published bundle:
 
 - Bundle size: < 300 KB gzipped for `kalotyp.js + kalotyp.css` combined
-  (currently ~47 KB).
+  (currently ~88 KB).
 - 60fps for all transformations on a 4000×3000 image, mid-range 2020-era Android.
 - Test coverage: > 85% on the core engine, > 70% overall.
 - E2E passes inside a real Ghost (`apps/ghost-test`), chromium + mobile-chromium.

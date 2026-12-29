@@ -98,6 +98,7 @@ function findExifApp1(bytes: Uint8Array): Uint8Array | undefined {
   return undefined;
 }
 
+const TAG_STRIP_OFFSETS = 0x0111;
 const TAG_ORIENTATION = 0x0112;
 const TAG_THUMBNAIL_OFFSET = 0x0201;
 const TAG_THUMBNAIL_LENGTH = 0x0202;
@@ -137,6 +138,8 @@ function cleanExif(segment: Uint8Array): boolean {
     const ifd1 = view.getUint32(nextIfd, little);
     if (ifd1 !== 0) {
       const thumbnail = entries(ifd1);
+      // Uncompressed thumbnails keep their pixels elsewhere; without a JPEG to erase, drop it all.
+      if (!thumbnail.has(TAG_THUMBNAIL_OFFSET) || thumbnail.has(TAG_STRIP_OFFSETS)) return false;
       const start = value(thumbnail.get(TAG_THUMBNAIL_OFFSET));
       tiff.fill(0, start, start + value(thumbnail.get(TAG_THUMBNAIL_LENGTH)));
       view.setUint32(nextIfd, 0, little);

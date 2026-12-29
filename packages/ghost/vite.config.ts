@@ -36,6 +36,9 @@ export default defineConfig({
         // Rolldown-native `output.minify` forces a full JS minify. Don't remove
         // it: the gzip diff is small but the raw/parse cost is not.
         minify: true,
+        // People upload this file on its own, without the package's LICENSE.
+        postBanner:
+          '/*! Kalotyp, MIT License: https://github.com/magicpages/kalotyp/blob/main/LICENSE */',
         assetFileNames: (asset) => (asset.name === 'style.css' ? 'kalotyp.css' : '[name][extname]'),
       },
     },

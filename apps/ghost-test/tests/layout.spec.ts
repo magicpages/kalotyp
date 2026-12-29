@@ -128,7 +128,7 @@ test('Escape deselects on a page that stops the key, like Ghost does', async ({ 
   await expect(page.locator('.pintura-editor')).toBeVisible();
 });
 
-test("looking at a tab never changes the next picture", async ({ page }) => {
+test('looking at a tab never changes the next picture', async ({ page }) => {
   await openEditor(page, { width: 1280, height: 800 });
   await tool(page, 'filter').click();
   await page.locator('.kalotyp-filter-thumb[data-preset-id="mono"]').click();
@@ -150,4 +150,51 @@ test("looking at a tab never changes the next picture", async ({ page }) => {
     'aria-checked',
     'true',
   );
+});
+
+test('closing asks first, but only when there is something to lose', async ({ page }) => {
+  const close = page.getByRole('button', { name: 'Close image editor' });
+  let answer: 'accept' | 'dismiss' = 'dismiss';
+  let asked = 0;
+  page.on('dialog', (dialog) => {
+    asked += 1;
+    void dialog[answer]();
+  });
+
+  await openEditor(page, { width: 1280, height: 800 });
+  for (const id of TOOLS) await tool(page, id).click();
+  await close.click();
+  await expect(page.locator('.pintura-editor')).toHaveCount(0);
+  expect(asked).toBe(0);
+
+  await openEditor(page, { width: 1280, height: 800 });
+  await tool(page, 'flip').click();
+  await page.getByRole('button', { name: 'Flip horizontal' }).click();
+  await close.click();
+  await expect(page.locator('.pintura-editor')).toBeVisible();
+  answer = 'accept';
+  await close.click();
+  await expect(page.locator('.pintura-editor')).toHaveCount(0);
+  expect(asked).toBe(2);
+});
+
+test('double-clicking a text edits it, dragging it does not', async ({ page }) => {
+  await openEditor(page, { width: 1280, height: 800 });
+  await tool(page, 'annotate').click();
+  const editor = page.locator('.kalotyp-annotate-text-editor');
+  await page.locator('.kalotyp-annotate-tool[data-tool="text"]').click();
+  await page.mouse.click(500, 300);
+  await page.keyboard.type('One');
+  await page.keyboard.press('Control+Enter');
+  await page.locator('.kalotyp-annotate-tool[data-tool="select"]').click();
+
+  await page.mouse.move(515, 320);
+  await page.mouse.down();
+  await page.mouse.move(565, 320, { steps: 5 });
+  await page.mouse.up();
+  await expect(editor).toBeHidden();
+
+  await page.mouse.dblclick(565, 320);
+  await page.keyboard.type(' two');
+  await expect(editor).toHaveValue('One two');
 });

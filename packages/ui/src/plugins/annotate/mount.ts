@@ -271,16 +271,31 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       // marquee. A no-move tap (start === end) deselects.
       return startMarqueeGesture(event);
     }
-    // If the picked shape is already selected, drag it. Otherwise
-    // select it first; the same drag continues through the move. The select
-    // tool only selects/moves — it never enters text edit. Re-editing a text
-    // shape is done with the Text tool (click it to reopen the editor).
-    if (state.selectedId !== picked.id) {
-      store.update((current) => selectShape(current, picked.id));
-    }
-    return startBodyMoveGesture(toolContext, event, picked.id, picked, translateShape, (next) =>
-      store.update((current) => replaceShape(current, next)),
+    // Pressing a shape selects it, and the same drag moves it. Clicking a text
+    // that's already selected edits it, so a double-click works too.
+    const wasSelected = state.selectedId === picked.id;
+    if (!wasSelected) store.update((current) => selectShape(current, picked.id));
+    const move = startBodyMoveGesture(
+      toolContext,
+      event,
+      picked.id,
+      picked,
+      translateShape,
+      (next) => store.update((current) => replaceShape(current, next)),
     );
+    if (picked.kind !== 'text' || !wasSelected) return move;
+    let moved = false;
+    return {
+      ...move,
+      onMove(point) {
+        moved ||= Math.hypot(point.clientX - event.clientX, point.clientY - event.clientY) > 3;
+        if (moved) move.onMove(point);
+      },
+      onCommit() {
+        if (moved) move.onCommit();
+        else openTextEditor(picked);
+      },
+    };
   }
 
   function startMarqueeGesture(event: PointerEvent): DragHandlers {

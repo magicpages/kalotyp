@@ -152,9 +152,12 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
       editor.style.display = '';
       editor.value = shape.text;
       applyStyles(shape, viewport);
-      // Defer focus so the layout pass settles first. Without this, Safari
+      // Focus right away, so the first key counts and a phone opens its keyboard.
+      editor.focus();
+      // And once more when the layout has settled. Without this, Safari
       // occasionally focuses but doesn't place the caret.
       requestAnimationFrame(() => {
+        if (activeShape === null || editor.value !== shape.text) return;
         editor.focus();
         const end = editor.value.length;
         editor.setSelectionRange(end, end);

@@ -62,8 +62,8 @@ kalotyp/
 │   │       ├── canvas/       # render helpers for the stage
 │   │       ├── cheatsheet/   # `?` keyboard cheatsheet modal
 │   │       ├── dom/          # shell, focus trap, nested-modal helper
-│   │       ├── output/       # save-caret popover
-│   │       ├── preferences/  # per-site preferences modal + storage
+│   │       ├── output/       # save settings, next to the Save button
+│   │       ├── preferences/  # per-site preferences storage
 │   │       ├── plugins/      # per-tool mount + panel DOM + CSS
 │   │       └── styles/       # base / mobile / per-plugin stylesheets
 │   └── ghost/                # Ghost adapter — produces dist/kalotyp.{js,css}
@@ -142,12 +142,16 @@ Ghost's list but never invoked on images, so it isn't implemented):
 - **Redact** — pixelate / blur / solid-fill regions.
 - **Frame** — preset borders plus colour control.
 
-Editor extras (opt-in, behind the editor's existing surface): the Save-caret
-output popover (format conversion + quality slider + strip-metadata toggle, which
+Editor extras (opt-in, behind the editor's existing surface): the save
+settings next to Save (format conversion + quality slider + strip-metadata toggle, which
 preserves source EXIF on JPEG → JPEG); EXIF auto-orient on load via
-`createImageBitmap(blob, { imageOrientation: 'from-image' })`; a per-site
-Preferences modal (LocalStorage, scoped by origin + Ghost content-root); and the
-`?` keyboard cheatsheet.
+`createImageBitmap(blob, { imageOrientation: 'from-image' })`; those settings and
+the last annotation colour are kept per site (LocalStorage, scoped by origin +
+Ghost content-root); and the `?` keyboard cheatsheet.
+
+Opening a tab must never change the picture: don't preselect a filter, frame or
+other edit from an earlier session. The picture keeps its size across tools, so
+controls stay in the one settings row (`apps/ghost-test/tests/layout.spec.ts`).
 
 ## Code style & conventions
 

@@ -231,7 +231,7 @@ export function openDefaultEditor(
       void handleExport();
     },
     onCloseClick: () => {
-      attemptClose();
+      requestClose();
     },
     onOutputSettingsClick: () => {
       toggleOutputPopover();
@@ -320,9 +320,10 @@ export function openDefaultEditor(
 
   function requestClose(): void {
     if (destroyed) return;
-    const hasChanges = session.history?.canUndo() ?? false;
+    // Not `history.canUndo()`: looking at another tab is an undo step too.
+    const hasChanges = session.committedChain.length > 0 || activeHasCommittableState();
     if (hasChanges) {
-      const confirmed = window.confirm('You have unsaved changes. Discard them and close?');
+      const confirmed = window.confirm('Close without saving your changes?');
       if (!confirmed) return;
     }
     attemptClose();

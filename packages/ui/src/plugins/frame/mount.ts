@@ -132,10 +132,11 @@ export function mountFrameUtility(options: MountFrameOptions): MountFrameHandle 
 
     const state = store.get();
     const out = frameOutputSize(state.presetId, source.width, source.height);
-    const dx = viewport.displayRect.x;
-    const dy = viewport.displayRect.y;
-    const dw = viewport.displayRect.width;
-    const dh = viewport.displayRect.height;
+    // Whole pixels, or a hairline of the picture shows around rounded corners.
+    const dx = Math.round(viewport.displayRect.x);
+    const dy = Math.round(viewport.displayRect.y);
+    const dw = Math.round(viewport.displayRect.width);
+    const dh = Math.round(viewport.displayRect.height);
 
     // For polaroid we need to draw the polaroid border first then
     // the source image inset by its inner-edge thickness. For the

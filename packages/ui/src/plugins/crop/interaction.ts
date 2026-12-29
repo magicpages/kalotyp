@@ -8,6 +8,7 @@ import {
   translateClampedRect,
   type Viewport,
 } from '@magicpages/kalotyp-core';
+import { attachPointerDrag } from '../../dom/pointer-drag.js';
 
 export interface CropInteractionElements {
   readonly stageElement: HTMLElement;
@@ -115,82 +116,6 @@ function attachTranslateGesture(
       },
     };
   });
-}
-
-interface DragHandlers {
-  onMove(point: { clientX: number; clientY: number }): void;
-  onCommit(): void;
-  onCancel(): void;
-}
-
-/** rAF-coalesced pointer-drag attach. Factory runs on pointerdown. */
-function attachPointerDrag(
-  element: HTMLElement,
-  factory: (start: PointerEvent) => DragHandlers,
-): () => void {
-  const onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0) return;
-    event.preventDefault();
-    event.stopPropagation();
-
-    const handlers = factory(event);
-    element.setPointerCapture(event.pointerId);
-
-    let pendingPoint: { clientX: number; clientY: number } | undefined;
-    let rafScheduled = false;
-
-    const flush = (): void => {
-      rafScheduled = false;
-      if (!pendingPoint) return;
-      const point = pendingPoint;
-      pendingPoint = undefined;
-      handlers.onMove(point);
-    };
-
-    const onPointerMove = (moveEvent: PointerEvent): void => {
-      if (moveEvent.pointerId !== event.pointerId) return;
-      pendingPoint = { clientX: moveEvent.clientX, clientY: moveEvent.clientY };
-      if (!rafScheduled) {
-        rafScheduled = true;
-        requestAnimationFrame(flush);
-      }
-    };
-
-    const finish = (committed: boolean): void => {
-      element.removeEventListener('pointermove', onPointerMove);
-      element.removeEventListener('pointerup', onPointerUp);
-      element.removeEventListener('pointercancel', onPointerCancel);
-      try {
-        element.releasePointerCapture(event.pointerId);
-      } catch {
-        // already released or never captured
-      }
-      // Drain pending frame so the final point lands.
-      if (pendingPoint) {
-        const final = pendingPoint;
-        pendingPoint = undefined;
-        handlers.onMove(final);
-      }
-      if (committed) handlers.onCommit();
-      else handlers.onCancel();
-    };
-
-    const onPointerUp = (upEvent: PointerEvent): void => {
-      if (upEvent.pointerId !== event.pointerId) return;
-      finish(true);
-    };
-    const onPointerCancel = (cancelEvent: PointerEvent): void => {
-      if (cancelEvent.pointerId !== event.pointerId) return;
-      finish(false);
-    };
-
-    element.addEventListener('pointermove', onPointerMove);
-    element.addEventListener('pointerup', onPointerUp);
-    element.addEventListener('pointercancel', onPointerCancel);
-  };
-
-  element.addEventListener('pointerdown', onPointerDown);
-  return () => element.removeEventListener('pointerdown', onPointerDown);
 }
 
 function clientToStage(

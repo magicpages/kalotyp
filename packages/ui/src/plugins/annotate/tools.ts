@@ -34,7 +34,7 @@ import {
   type Store,
   selectShape,
 } from '@magicpages/kalotyp-core';
-import type { DragHandlers } from './pointer-drag.js';
+import type { DragHandlers } from '../../dom/pointer-drag.js';
 
 /**
  * Shift-modifier constraint helpers. Three flavours, all returning

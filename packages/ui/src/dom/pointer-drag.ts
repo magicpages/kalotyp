@@ -1,18 +1,8 @@
 /**
- * Pointer-drag helper. Same shape as the crop plugin's
- * `attachPointerDrag` (interaction.ts), kept local here so the
- * annotation tool gestures can layer their own per-gesture state on
- * top without coupling to the crop module.
- *
- * The factory is invoked on `pointerdown`. It must return a
- * `DragHandlers` object whose three callbacks describe the gesture's
- * lifecycle: `onMove(point)` per coalesced animation frame,
- * `onCommit()` once on `pointerup` (after a final drained move), and
- * `onCancel()` once on `pointercancel`.
- *
- * The factory may return `null` to refuse the gesture — useful when
- * a hit-area pointerdown only sometimes starts a drag (e.g. the
- * select tool doesn't drag if no shape is under the pointer).
+ * One pointer dragged across an element. `factory` runs on press and returns what the
+ * drag does, or `null` to leave the press alone. Moves come at most once a frame, and
+ * the last one always lands before `onCommit`. A second finger cancels the drag, so a
+ * pinch never leaves a half-made edit behind.
  */
 
 /**
@@ -39,12 +29,18 @@ export function attachPointerDrag(
   element: HTMLElement,
   factory: (start: PointerEvent) => DragHandlers | null,
 ): () => void {
+  let abandon: (() => void) | undefined;
   const onPointerDown = (event: PointerEvent): void => {
-    if (event.button !== 0) return;
+    // A second finger is a pinch, never a second drag.
+    if (event.button !== 0 || event.isPrimary === false) return;
+    // The default prevented below would have moved focus here; without it the arrow keys
+    // would still go to the button pressed before. First of all, because a field that
+    // loses focus applies what was typed, and the drag starts from that.
+    element.closest<HTMLElement>('.kalotyp-stage')?.focus({ preventScroll: true });
     const handlers = factory(event);
     if (!handlers) return;
+    // Left to bubble: the stage counts pointers to recognise a pinch.
     event.preventDefault();
-    event.stopPropagation();
 
     try {
       element.setPointerCapture(event.pointerId);
@@ -60,6 +56,7 @@ export function attachPointerDrag(
     // Track the latest shift state so a key-up/key-down between
     // pointer moves still flushes a frame with the new constraint.
     let lastShiftKey = event.shiftKey;
+    let lastPoint = { clientX: event.clientX, clientY: event.clientY };
 
     const flush = (): void => {
       rafScheduled = false;
@@ -80,11 +77,8 @@ export function attachPointerDrag(
     const onPointerMove = (moveEvent: PointerEvent): void => {
       if (moveEvent.pointerId !== event.pointerId) return;
       lastShiftKey = moveEvent.shiftKey;
-      schedule({
-        clientX: moveEvent.clientX,
-        clientY: moveEvent.clientY,
-        shiftKey: moveEvent.shiftKey,
-      });
+      lastPoint = { clientX: moveEvent.clientX, clientY: moveEvent.clientY };
+      schedule({ ...lastPoint, shiftKey: moveEvent.shiftKey });
     };
 
     // Re-apply the gesture with the new constraint when the user
@@ -93,31 +87,25 @@ export function attachPointerDrag(
       if (keyEvent.key !== 'Shift') return;
       if (keyEvent.shiftKey === lastShiftKey) return;
       lastShiftKey = keyEvent.shiftKey;
-      // Use the last committed/pending pointer position; if neither
-      // exists yet (no pointermove since pointerdown), use the
-      // pointerdown coords.
-      const last = pendingPoint;
-      const x = last?.clientX ?? event.clientX;
-      const y = last?.clientY ?? event.clientY;
-      schedule({ clientX: x, clientY: y, shiftKey: keyEvent.shiftKey });
+      schedule({ ...lastPoint, shiftKey: keyEvent.shiftKey });
     };
 
-    const finish = (committed: boolean): void => {
+    // Capture stays until the finger lifts: a pinch may go on from here, past the stage's edge.
+    const stopListening = (): void => {
+      abandon = undefined;
+      pendingPoint = undefined;
+      window.removeEventListener('pointerdown', onOtherPointer, true);
       element.removeEventListener('pointermove', onPointerMove);
       element.removeEventListener('pointerup', onPointerUp);
       element.removeEventListener('pointercancel', onPointerCancel);
       window.removeEventListener('keydown', onKeyToggle);
       window.removeEventListener('keyup', onKeyToggle);
-      try {
-        element.releasePointerCapture(event.pointerId);
-      } catch {
-        // Already released or never captured; nothing to do.
-      }
-      if (pendingPoint) {
-        const final = pendingPoint;
-        pendingPoint = undefined;
-        handlers.onMove(final);
-      }
+    };
+
+    const finish = (committed: boolean): void => {
+      const final = pendingPoint;
+      stopListening();
+      if (final) handlers.onMove(final);
       if (committed) handlers.onCommit();
       else handlers.onCancel();
     };
@@ -131,6 +119,12 @@ export function attachPointerDrag(
       finish(false);
     };
 
+    const onOtherPointer = (otherEvent: PointerEvent): void => {
+      if (otherEvent.pointerId !== event.pointerId) finish(false);
+    };
+
+    abandon = stopListening;
+    window.addEventListener('pointerdown', onOtherPointer, true);
     element.addEventListener('pointermove', onPointerMove);
     element.addEventListener('pointerup', onPointerUp);
     element.addEventListener('pointercancel', onPointerCancel);
@@ -139,7 +133,10 @@ export function attachPointerDrag(
   };
 
   element.addEventListener('pointerdown', onPointerDown);
-  return () => element.removeEventListener('pointerdown', onPointerDown);
+  return () => {
+    abandon?.();
+    element.removeEventListener('pointerdown', onPointerDown);
+  };
 }
 
 /** Convert a client-space point to the bounding-rect-local coords of `element`. */

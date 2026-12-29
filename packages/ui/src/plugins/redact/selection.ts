@@ -18,8 +18,8 @@ import {
   selectedRedactRegionOf,
   type Viewport,
 } from '@magicpages/kalotyp-core';
-import type { DragHandlers } from '../annotate/pointer-drag.js';
-import { attachPointerDrag } from '../annotate/pointer-drag.js';
+import type { DragHandlers } from '../../dom/pointer-drag.js';
+import { attachPointerDrag } from '../../dom/pointer-drag.js';
 
 export interface RedactSelectionLayerOptions {
   readonly host: HTMLDivElement;

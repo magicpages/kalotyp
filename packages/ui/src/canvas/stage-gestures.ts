@@ -5,7 +5,8 @@ import type { ViewportController } from '@magicpages/kalotyp-core';
  *
  * - Wheel: zoom anchored at the cursor (1.0015 per `deltaY` unit).
  * - Two pointers: pinch + pan applied together each frame (no pinch-vs-pan state machine —
- *   applying both feels more natural and matches Snapseed / Apple Photos).
+ *   applying both feels more natural and matches Snapseed / Apple Photos). Once a frame and
+ *   not per event, as each finger's move comes alone and would look like a pinch.
  * - Single pointer: pass-through to plugin gestures.
  */
 export type StageGestureHandle = () => void;
@@ -29,6 +30,7 @@ export function attachStageGestures(
 ): StageGestureHandle {
   const pointers = new Map<number, PointerSample>();
   let gesture: ActiveGesture | null = null;
+  let frame: number | undefined;
 
   function stageRect(): DOMRect {
     return stage.getBoundingClientRect();
@@ -68,6 +70,33 @@ export function attachStageGestures(
     controller.setPinching(true);
   }
 
+  function followFingers(): void {
+    frame = undefined;
+    const snap = snapshotMidpointAndDistance();
+    if (gesture === null || !snap || snap.distance <= 0) return;
+
+    // Pinch anchored at the midpoint so the gesture's center stays fixed.
+    const zoomDelta = snap.distance / gesture.lastDistance;
+    if (zoomDelta !== 1) {
+      controller.zoomAt(zoomDelta, snap.midpoint, stageCenter());
+    }
+
+    const dx = snap.midpoint.x - gesture.lastMidpoint.x;
+    const dy = snap.midpoint.y - gesture.lastMidpoint.y;
+    if (dx !== 0 || dy !== 0) {
+      controller.panBy(dx, dy);
+    }
+
+    gesture.lastDistance = snap.distance;
+    gesture.lastMidpoint = snap.midpoint;
+  }
+
+  function flush(): void {
+    if (frame === undefined) return;
+    cancelAnimationFrame(frame);
+    followFingers();
+  }
+
   function endGesture(): void {
     if (gesture === null) return;
     gesture = null;
@@ -92,29 +121,13 @@ export function attachStageGestures(
     tracked.x = event.clientX;
     tracked.y = event.clientY;
     if (gesture === null) return;
-    const snap = snapshotMidpointAndDistance();
-    if (!snap || snap.distance <= 0) return;
-
-    // Pinch anchored at the midpoint so the gesture's center stays fixed.
-    const zoomDelta = snap.distance / gesture.lastDistance;
-    if (zoomDelta !== 1) {
-      controller.zoomAt(zoomDelta, snap.midpoint, stageCenter());
-    }
-
-    const dx = snap.midpoint.x - gesture.lastMidpoint.x;
-    const dy = snap.midpoint.y - gesture.lastMidpoint.y;
-    if (dx !== 0 || dy !== 0) {
-      controller.panBy(dx, dy);
-    }
-
-    gesture.lastDistance = snap.distance;
-    gesture.lastMidpoint = snap.midpoint;
-
+    frame ??= requestAnimationFrame(followFingers);
     event.preventDefault();
   }
 
   function onPointerUpOrCancel(event: PointerEvent): void {
     if (!pointers.has(event.pointerId)) return;
+    flush();
     pointers.delete(event.pointerId);
     if (pointers.size < 2) endGesture();
   }
@@ -144,6 +157,7 @@ export function attachStageGestures(
     stage.removeEventListener('pointercancel', onPointerUpOrCancel);
     stage.removeEventListener('pointerleave', onPointerUpOrCancel);
     stage.removeEventListener('wheel', onWheel);
+    if (frame !== undefined) cancelAnimationFrame(frame);
     pointers.clear();
     if (gesture !== null) controller.setPinching(false);
     gesture = null;

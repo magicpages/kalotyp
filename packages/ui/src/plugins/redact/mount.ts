@@ -35,7 +35,7 @@ import {
   type Viewport,
   type ViewportController,
 } from '@magicpages/kalotyp-core';
-import { attachPointerDrag, clientToElement, type DragHandlers } from '../annotate/pointer-drag.js';
+import { attachPointerDrag, clientToElement, type DragHandlers } from '../../dom/pointer-drag.js';
 import { buildRedactCoordInputs } from './coord-inputs.js';
 import { buildRedactPanel, type RedactPanel } from './panel.js';
 import { paintRedactImageLayer, paintRedactLiveLayer, paintRedactRegionsLayer } from './render.js';
@@ -420,6 +420,8 @@ export function mountRedactUtility(options: MountRedactOptions): MountRedactHand
       const selected = selectedRedactRegionOf(state);
       if (!selected) return;
       if (event.ctrlKey || event.altKey || event.metaKey) return;
+      // There the arrows move between tools.
+      if (target?.closest('[role="tablist"]')) return;
       const step = event.shiftKey ? 10 : 1;
       const dx = event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0;
       const dy = event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0;

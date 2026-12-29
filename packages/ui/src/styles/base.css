@@ -354,6 +354,10 @@ html.dark .pintura-editor {
   padding-bottom: 14px !important;
 }
 
+.kalotyp-stage:focus {
+  outline: none;
+}
+
 .pintura-editor .kalotyp-root .kalotyp-stage {
   max-width: none !important;
   margin: 0 !important;

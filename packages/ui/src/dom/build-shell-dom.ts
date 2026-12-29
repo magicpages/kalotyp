@@ -95,6 +95,8 @@ export function buildShellDom(options: BuildShellDomOptions): ShellDom {
   stage.className = 'kalotyp-stage';
   stage.setAttribute('role', 'region');
   stage.setAttribute('aria-label', 'Image preview');
+  // Takes focus when the picture is pressed, so the arrow keys act on it.
+  stage.tabIndex = -1;
 
   const utilMain = document.createElement('div');
   utilMain.id = `${editorId}-panel`;

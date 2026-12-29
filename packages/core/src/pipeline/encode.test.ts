@@ -119,10 +119,10 @@ describe('encodeSourceImage', () => {
   const webpState: OutputState = { mimeChoice: 'image/webp', quality: 0.7, stripMetadata: true };
 
   function stubCanvas() {
-    // jsdom has no canvas; the encoders under test only need `drawImage`.
+    // jsdom has no canvas; the encoders under test only need these two.
     const fakeBake = {
       kind: 'offscreen',
-      canvas: { getContext: () => ({ drawImage: () => undefined }) },
+      canvas: { getContext: () => ({ drawImage: () => undefined, fillRect: () => undefined }) },
     } as unknown as bakeCanvas.BakeCanvas;
     vi.spyOn(bakeCanvas, 'createBakeCanvas').mockReturnValue(fakeBake);
     const canvasEncode = vi

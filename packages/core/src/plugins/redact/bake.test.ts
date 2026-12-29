@@ -55,7 +55,13 @@ describe('redactedArea', () => {
 describe('redactionGrid', () => {
   it('blurs a line of text to the same few cells at any image size', () => {
     expect(redactionGrid('blur', { width: 1900, height: 400 })).toEqual({ width: 16, height: 3 });
-    expect(redactionGrid('blur', { width: 190, height: 40 })).toEqual({ width: 16, height: 3 });
+    expect(redactionGrid('blur', { width: 3800, height: 800 })).toEqual({ width: 16, height: 3 });
+  });
+
+  it.each(['blur', 'pixelate'] as const)('%s never keeps the pixels of a tiny area', (mode) => {
+    expect(redactionGrid(mode, { width: 4, height: 4 })).toEqual({ width: 1, height: 1 });
+    expect(redactionGrid(mode, { width: 16, height: 4 })).toEqual({ width: 1, height: 1 });
+    expect(redactionGrid(mode, { width: 48, height: 16 })).toEqual({ width: 3, height: 1 });
   });
 
   it('never needs a grid for solid fill', () => {

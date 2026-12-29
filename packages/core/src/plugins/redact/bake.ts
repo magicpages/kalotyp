@@ -77,18 +77,22 @@ export function redactedArea(region: Rect, image: Size): Rect | null {
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
+/** Fewest image pixels averaged into one, or a tiny area would come out as it was. */
+const MIN_CELL = 16;
+
 /**
- * How few colours an area is averaged down to. Relative to the area, never a
- * fixed pixel size: a fixed blur leaves text readable on a large photo.
+ * How few colours an area is averaged down to. Relative to the area, not a
+ * fixed pixel size alone: a fixed blur leaves text readable on a large photo.
  */
 export function redactionGrid(mode: RedactMode, area: Size): Size | null {
   if (mode === 'solid') return null;
   const longer = Math.max(area.width, area.height);
   const shorter = Math.min(area.width, area.height);
-  const cell =
+  const relative =
     mode === 'blur'
       ? Math.max(longer / 16, shorter / 4)
       : longer / Math.max(4, Math.round(8 * Math.min(1, longer / 240)));
+  const cell = Math.max(MIN_CELL, relative);
   return {
     width: Math.max(1, Math.round(area.width / cell)),
     height: Math.max(1, Math.round(area.height / cell)),

@@ -106,3 +106,44 @@ for (const leaveTab of [false, true]) {
     expect(name).toMatch(/^image-[0-9a-f]{16}\.png$/);
   });
 }
+
+for (const mode of ['pixelate', 'blur']) {
+  test(`${mode} hides a tiny area`, async ({ page }) => {
+    await page.goto('/');
+    await page.waitForFunction(() => 'openEditor' in window);
+    await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 200;
+      canvas.height = 100;
+      const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, 200, 100);
+      ctx.fillStyle = '#000';
+      for (let x = 0; x < 200; x += 2) ctx.fillRect(x, 0, 1, 100);
+      (window as unknown as { openEditor: (o: object) => void }).openEditor({
+        src: canvas.toDataURL('image/png'),
+      });
+    });
+    await expect(page.locator('.kalotyp-util-nav-button[data-utility-id="crop"]')).toBeEnabled();
+    await page.locator('.kalotyp-util-nav-button[data-utility-id="redact"]').click();
+    await page.locator(`.kalotyp-redact-mode[data-mode="${mode}"]`).click();
+    await page.locator('.kalotyp-redact-insert').click();
+    for (const [field, value] of Object.entries({ x: 40, y: 40, width: 16, height: 4 })) {
+      const input = page.locator(`.kalotyp-redact-coords-input[data-field="${field}"]`);
+      await input.fill(String(value));
+      await input.press('Tab');
+    }
+    await save(page);
+    const shades = await page.evaluate(async () => {
+      const file = (window as unknown as { __lastProcess: File }).__lastProcess;
+      const canvas = document.createElement('canvas');
+      canvas.width = 200;
+      canvas.height = 100;
+      const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+      ctx.drawImage(await createImageBitmap(file), 0, 0);
+      const { data } = ctx.getImageData(40, 40, 16, 4);
+      return new Set(data.filter((_, i) => i % 4 === 0)).size;
+    });
+    expect(shades).toBe(1);
+  });
+}

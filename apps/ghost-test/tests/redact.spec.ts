@@ -34,6 +34,12 @@ async function redact(page: Page, mode: string, transparent: boolean): Promise<v
   await expect(page.locator('.kalotyp-util-nav-button[data-utility-id="crop"]')).toBeEnabled();
   await page.locator('.kalotyp-util-nav-button[data-utility-id="redact"]').click();
   await page.locator(`.kalotyp-redact-mode[data-mode="${mode}"]`).click();
+  // Choosing a mode can resize the stage; the picture follows a frame later.
+  const height = async (selector: string) =>
+    (await page.locator(selector).boundingBox())?.height ?? Number.NaN;
+  await expect
+    .poll(async () => (await height('.kalotyp-redact-image')) - (await height('.kalotyp-stage')))
+    .toBe(0);
   const stage = await page.locator('.kalotyp-redact-image').boundingBox();
   if (!stage) throw new Error('no stage');
   const x = stage.x + stage.width / 2;

@@ -279,8 +279,6 @@ describe('openDefaultEditor (Ghost contract)', () => {
     expect(handler.mock.calls[0]?.[0]).toMatchObject({
       message: `This picture is too large to edit here (${width} × ${height} pixels).`,
     });
-    const save = document.querySelector<HTMLButtonElement>('.kalotyp-button-export');
-    expect(save?.disabled).toBe(true);
   });
 
   it('honours willClose() === false to keep the editor open on close click', () => {

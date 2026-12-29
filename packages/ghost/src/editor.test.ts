@@ -719,7 +719,11 @@ describe('openDefaultEditor (Ghost contract)', () => {
   });
 
   describe('while a slow bake runs', () => {
-    async function openWithSlowRotate() {
+    const CROP = '.kalotyp-util-nav-button[data-utility-id="crop"]';
+    const SAVE = '.kalotyp-button-export';
+
+    /** Turn the picture, then press `button`, whose bake runs until `finish`. */
+    async function openWithSlowRotate(button = CROP) {
       let finish: () => void = () => {};
       let store: Store<RotateState> | undefined;
       const mountCrop = vi.fn(() => ({ destroy: () => {} }));
@@ -754,9 +758,7 @@ describe('openDefaultEditor (Ghost contract)', () => {
       );
       await vi.waitFor(() => expect(store).toBeDefined());
       store?.set({ quarterTurns: 1 });
-      document
-        .querySelector<HTMLButtonElement>('.kalotyp-util-nav-button[data-utility-id="crop"]')
-        ?.click();
+      document.querySelector<HTMLButtonElement>(button)?.click();
       return { editor, bake, encode, mountCrop, finish: () => finish() };
     }
 
@@ -776,6 +778,15 @@ describe('openDefaultEditor (Ghost contract)', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
       expect(bake).toHaveBeenCalledOnce();
       expect(encode).not.toHaveBeenCalled();
+      finish();
+      await vi.waitFor(() => expect(encode).toHaveBeenCalledOnce());
+    });
+
+    it('ignores a tab click during a save, which would unlock the editor', async () => {
+      const { bake, encode, finish } = await openWithSlowRotate(SAVE);
+      expect(bake).toHaveBeenCalledOnce();
+      document.querySelector<HTMLButtonElement>(CROP)?.click();
+      expect(bake).toHaveBeenCalledOnce();
       finish();
       await vi.waitFor(() => expect(encode).toHaveBeenCalledOnce());
     });

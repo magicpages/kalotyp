@@ -15,16 +15,22 @@ export interface ResizeOptions {
 }
 
 /**
- * Resize a rect from one of its eight handles to `pointer`. Opposite
+ * Resize a rect from one of its eight handles to `target`. Opposite
  * corner/edge anchors; result clamped to `bounds` and reshaped to
  * `aspectRatio` (anchored at the same opposite corner) when supplied.
  */
 export function resizeRectFromHandle(
   rect: Rect,
   handle: HandleDirection,
-  pointer: Point,
+  target: Point,
   options: ResizeOptions,
 ): Rect {
+  const { bounds } = options;
+  // Past the edge of the picture the side stops there, and doesn't push the others.
+  const pointer = {
+    x: Math.min(Math.max(target.x, bounds.x), bounds.x + bounds.width),
+    y: Math.min(Math.max(target.y, bounds.y), bounds.y + bounds.height),
+  };
   const minSize = options.minSize ?? 1;
   const left = rect.x;
   const top = rect.y;
@@ -82,19 +88,19 @@ export function resizeRectFromHandle(
   }
 
   let resized: Rect = { x: nx, y: ny, width: nw, height: nh };
-  resized = clampRectInside(resized, options.bounds);
+  resized = clampRectInside(resized, bounds);
 
   if (options.aspectRatio !== undefined && options.aspectRatio > 0) {
     if (handle === 'l' || handle === 'r' || handle === 't' || handle === 'b') {
-      return resizeEdgeWithRatio(rect, resized, handle, options.aspectRatio, options.bounds);
+      return resizeEdgeWithRatio(rect, resized, handle, options.aspectRatio, bounds);
     }
-    resized = applyAspectRatio(resized, options.aspectRatio, anchorFor(handle), options.bounds);
+    resized = applyAspectRatio(resized, options.aspectRatio, anchorFor(handle), bounds);
   }
 
   return resized;
 }
 
-/** The dragged side sets the size; the other sides move evenly, as far as the bounds allow. */
+/** The dragged side sets the size and the opposite one stays; the others move evenly, as far as the bounds allow. */
 function resizeEdgeWithRatio(
   before: Rect,
   dragged: Rect,
@@ -108,13 +114,15 @@ function resizeEdgeWithRatio(
     const room = 2 * Math.min(cy - bounds.y, bounds.y + bounds.height - cy);
     const height = Math.min(dragged.width / ratio, room);
     const width = height * ratio;
-    const x = handle === 'l' ? dragged.x + dragged.width - width : dragged.x;
+    const fixed = handle === 'l' ? before.x + before.width : before.x;
+    const x = dragged.x < fixed ? fixed - width : fixed;
     return { x, y: cy - height / 2, width, height };
   }
   const room = 2 * Math.min(cx - bounds.x, bounds.x + bounds.width - cx);
   const width = Math.min(dragged.height * ratio, room);
   const height = width / ratio;
-  const y = handle === 't' ? dragged.y + dragged.height - height : dragged.y;
+  const fixed = handle === 't' ? before.y + before.height : before.y;
+  const y = dragged.y < fixed ? fixed - height : fixed;
   return { x: cx - width / 2, y, width, height };
 }
 

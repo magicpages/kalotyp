@@ -49,6 +49,12 @@ describe('resizeRectFromHandle — edge handles', () => {
 });
 
 describe('resizeRectFromHandle — clamping and minimums', () => {
+  it('does not push the opposite side of a free crop past the edge of the picture', () => {
+    const rect = { x: 200, y: 200, width: 400, height: 400 };
+    const r = resizeRectFromHandle(rect, 'r', { x: 1500, y: 0 }, { bounds });
+    expect(r).toEqual({ x: 200, y: 200, width: 800, height: 400 });
+  });
+
   it('clamps the rect inside the bounds when the pointer escapes', () => {
     const r = resizeRectFromHandle(startRect, 'br', { x: 1500, y: 1500 }, { bounds });
     expect(r.x + r.width).toBeLessThanOrEqual(1000);
@@ -131,6 +137,23 @@ describe('resizeRectFromHandle — edge handles with a fixed shape', () => {
   it('shrinks inward, keeping the opposite side in place', () => {
     const r = resizeRectFromHandle(startRect, 't', { x: 400, y: 400 }, locked);
     expect(r).toEqual({ x: 300, y: 400, width: 200, height: 200 });
+  });
+
+  it.each([
+    ['r', 1100, { x: 200, width: 800 }],
+    ['l', -900, { x: 0, width: 600 }],
+  ] as const)(
+    '%s keeps the opposite side in place past the edge of the picture',
+    (handle, x, expected) => {
+      const rect = { x: 200, y: 300, width: 400, height: 400 };
+      expect(resizeRectFromHandle(rect, handle, { x, y: 0 }, locked)).toMatchObject(expected);
+    },
+  );
+
+  it('stays attached to the opposite side when dragged through it', () => {
+    const rect = { x: 500, y: 50, width: 100, height: 100 };
+    const r = resizeRectFromHandle(rect, 'r', { x: 0, y: 0 }, locked);
+    expect(r).toEqual({ x: 300, y: 0, width: 200, height: 200 });
   });
 
   it.each(['l', 'r', 't', 'b'] as const)(

@@ -359,6 +359,25 @@ export function openDefaultEditor(
     });
   }
 
+  /**
+   * Block the picture and the panel while edits are baked: a change made now would be
+   * thrown away with the state it belongs to. Returns the release.
+   */
+  function holdStill(): () => void {
+    shell.stage.inert = true;
+    shell.utilMain.inert = true;
+    const notice = setTimeout(() => {
+      showStatus(shell.stage, 'Working…', session);
+      shell.announce('Working…');
+    }, 500);
+    return () => {
+      clearTimeout(notice);
+      removeStatus(session);
+      shell.stage.inert = false;
+      shell.utilMain.inert = false;
+    };
+  }
+
   async function switchActive(id: UtilityId): Promise<void> {
     if (!session.sourceImage) return;
     if (session.active?.id === id) return;
@@ -373,7 +392,14 @@ export function openDefaultEditor(
     // moment where the old tab is still bold.
     const needsBake = activeHasCommittableState();
     if (needsBake) {
-      await commitActiveIntoChain(session, editorBus, viewportController, dependencies);
+      const release = holdStill();
+      try {
+        await commitActiveIntoChain(session, editorBus, viewportController, dependencies);
+      } finally {
+        release();
+      }
+      // Mounting now would leave the tab's key listeners behind on the page.
+      if (destroyed) return;
     }
 
     session.active?.handle.destroy();
@@ -432,7 +458,13 @@ export function openDefaultEditor(
       const restoredChain = result.snapshot.get(CHAIN_SNAPSHOT_KEY) as ChainEntry[] | undefined;
       if (restoredChain !== undefined) {
         session.committedChain = restoredChain.map((entry) => ({ ...entry }));
-        await recomputeWorkingImage(session, dependencies);
+        const release = holdStill();
+        try {
+          await recomputeWorkingImage(session, dependencies);
+        } finally {
+          release();
+        }
+        if (destroyed) return;
       }
       for (const [utility, value] of result.snapshot) {
         if (utility === CHAIN_SNAPSHOT_KEY) continue;
@@ -535,7 +567,12 @@ export function openDefaultEditor(
     if (exporting) return;
     if (!session.sourceImage || session.slots.size === 0) return;
     exporting = true;
+    let release = (): void => {};
     try {
+      // A running undo or tab switch has the chain and the picture out of step.
+      while (pendingTask) await pendingTask;
+      if (destroyed) return;
+      release = holdStill();
       // The working image already has the committed chain baked in;
       // only the active plugin's bake (if dirty) is left to run.
       const baseImage = session.workingImage ?? session.sourceImage;
@@ -580,6 +617,7 @@ export function openDefaultEditor(
       bus.emit('loaderror', { message, cause: error });
       shell.announce(`Save failed. ${message}`);
     } finally {
+      release();
       exporting = false;
     }
   }

@@ -718,6 +718,77 @@ describe('openDefaultEditor (Ghost contract)', () => {
     expect(bakes).toBe(1);
   });
 
+  describe('while a slow bake runs', () => {
+    async function openWithSlowRotate() {
+      let finish: () => void = () => {};
+      let store: Store<RotateState> | undefined;
+      const mountCrop = vi.fn(() => ({ destroy: () => {} }));
+      const bake = vi.fn(
+        (_state: RotateState, source: SourceImage) =>
+          new Promise<SourceImage>((resolve) => {
+            finish = () => resolve(source);
+          }),
+      );
+      const base = makeStubDeps();
+      const rotate = base.createRotatePlugin({ panelHost: document.body });
+      const crop = base.createCropPlugin({
+        presets: [],
+        presetFilter: undefined,
+        panelHost: document.body,
+      });
+      const encode = vi.fn(base.encodeSourceImage);
+      const editor = openDefaultEditor(
+        { src: sourceFile, util: 'rotate' },
+        makeStubDeps({
+          encodeSourceImage: encode,
+          createCropPlugin: () => ({ ...crop, mount: mountCrop }),
+          createRotatePlugin: () => ({
+            ...rotate,
+            mount: (_host, _ctx, given) => {
+              store = given;
+              return { destroy: () => {} };
+            },
+            bake,
+          }),
+        }),
+      );
+      await vi.waitFor(() => expect(store).toBeDefined());
+      store?.set({ quarterTurns: 1 });
+      document
+        .querySelector<HTMLButtonElement>('.kalotyp-util-nav-button[data-utility-id="crop"]')
+        ?.click();
+      return { editor, bake, encode, mountCrop, finish: () => finish() };
+    }
+
+    it('blocks the picture and the panel, whose changes would be lost', async () => {
+      const { mountCrop, finish } = await openWithSlowRotate();
+      const stage = document.querySelector<HTMLElement>('.kalotyp-stage');
+      const panel = document.querySelector<HTMLElement>('.kalotyp-util-main');
+      expect([stage?.inert, panel?.inert]).toEqual([true, true]);
+      finish();
+      await vi.waitFor(() => expect(mountCrop).toHaveBeenCalledOnce());
+      expect([stage?.inert, panel?.inert]).toEqual([false, false]);
+    });
+
+    it('saves only once the bake is done', async () => {
+      const { bake, encode, finish } = await openWithSlowRotate();
+      document.querySelector<HTMLButtonElement>('.kalotyp-button-export')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(bake).toHaveBeenCalledOnce();
+      expect(encode).not.toHaveBeenCalled();
+      finish();
+      await vi.waitFor(() => expect(encode).toHaveBeenCalledOnce());
+    });
+
+    it('opens no tab in an editor that was closed meanwhile', async () => {
+      const { editor, mountCrop, finish } = await openWithSlowRotate();
+      editor.destroy();
+      finish();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(mountCrop).not.toHaveBeenCalled();
+    });
+  });
+
   it('honours `util` to set the initial active utility', async () => {
     openDefaultEditor({ src: sourceFile, util: 'rotate' }, makeStubDeps());
     await vi.waitFor(() => {

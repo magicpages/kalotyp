@@ -96,22 +96,24 @@ export function applyFinetuneLutAndSaturation(
 
 /**
  * Sharpen or soften: adds `clarity`% of the fine detail in `src` (its brightness
- * minus the blurred brightness) to `dst`. Flat areas and colours stay as they are.
+ * minus the blurred brightness) to `dst`. Both go through `lut` first, so softening
+ * never takes away more detail than the tones have left. Flat areas and colours stay.
  */
 export function applyClarity(
   dst: Uint8ClampedArray,
   src: Uint8ClampedArray,
   blurred: Uint8ClampedArray,
   clarity: number,
+  lut: Uint8ClampedArray,
 ): void {
   if (clarity === 0) return;
   const amount = clarity / 100;
   for (let i = 0; i < dst.length; i += 4) {
     const detail =
       amount *
-      (0.2126 * (src[i] - blurred[i]) +
-        0.7152 * (src[i + 1] - blurred[i + 1]) +
-        0.0722 * (src[i + 2] - blurred[i + 2]));
+      (0.2126 * (lut[src[i]] - lut[blurred[i]]) +
+        0.7152 * (lut[src[i + 1]] - lut[blurred[i + 1]]) +
+        0.0722 * (lut[src[i + 2]] - lut[blurred[i + 2]]));
     dst[i] = dst[i] + detail;
     dst[i + 1] = dst[i + 1] + detail;
     dst[i + 2] = dst[i + 2] + detail;
@@ -191,9 +193,10 @@ export function applyFinetuneToImageData(
   ) {
     throw new Error('applyFinetuneToImageData: baseline/dst dimensions mismatch');
   }
-  applyFinetuneLutAndSaturation(baseline.data, dst.data, buildFinetuneLut(state), state);
+  const lut = buildFinetuneLut(state);
+  applyFinetuneLutAndSaturation(baseline.data, dst.data, lut, state);
   if (state.clarity === 0) return;
   const { data, width, height } = baseline;
   const reference = blurred ?? boxBlur(data, width, height, clarityRadius(width, height));
-  applyClarity(dst.data, data, reference, state.clarity);
+  applyClarity(dst.data, data, reference, state.clarity, lut);
 }

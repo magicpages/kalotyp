@@ -34,6 +34,10 @@ kalotyp-*.png
 # …but committed documentation images (e.g. the README screenshot) are kept.
 !docs/*.png
 
+# Added from the latest release when the demo is published.
+apps/demo/kalotyp.js
+apps/demo/kalotyp.css
+
 apps/ghost-test/.ghost-data/
 apps/ghost-test/content/
 

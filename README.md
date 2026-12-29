@@ -2,6 +2,8 @@
 
 Kalotyp is a free, open-source image editor for [Ghost](https://ghost.org). Once it's installed, you can crop a photo, add an arrow or hide a phone number without leaving your post.
 
+**[Try it in your browser](https://magicpages.github.io/kalotyp/)**. No Ghost site needed.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/crop-dark.webp">
   <img src="docs/images/crop-light.webp" alt="Kalotyp open in Ghost, cropping a mountain photo to 16:9">

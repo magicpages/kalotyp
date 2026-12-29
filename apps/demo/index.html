@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Try Kalotyp, the open-source image editor for Ghost</title>
+    <meta name="description" content="Crop, annotate, redact and filter a picture right here in your browser. Kalotyp is a free, open-source image editor for Ghost.">
+    <meta property="og:title" content="Try Kalotyp, the open-source image editor for Ghost">
+    <meta property="og:description" content="Crop, annotate, redact and filter a picture right here in your browser.">
+    <meta property="og:image" content="https://magicpages.github.io/kalotyp/sample.jpg">
+    <link rel="icon" href="data:,">
+    <link rel="stylesheet" href="kalotyp.css">
+    <link rel="stylesheet" href="demo.css">
+  </head>
+  <body>
+    <main>
+      <h1>Try Kalotyp</h1>
+      <p class="intro">
+        Kalotyp is a free, open-source image editor for
+        <a href="https://ghost.org">Ghost</a>. Click the pencil and play with it. It works just like
+        it does in a Ghost post.
+      </p>
+
+      <figure id="drop">
+        <img id="picture" src="sample.jpg" width="2000" height="1333" alt="Mountain peaks above a sea of clouds at sunset">
+        <button id="edit" class="edit" type="button" title="Edit picture" aria-label="Edit picture" disabled>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 20l1-5L16.5 3.5a2.1 2.1 0 0 1 3 0l1 1a2.1 2.1 0 0 1 0 3L9 19z"></path>
+            <path d="M14.5 5.5l4 4"></path>
+          </svg>
+        </button>
+      </figure>
+
+      <p id="status" role="status"></p>
+
+      <div class="actions">
+        <button id="choose" type="button">Use your own picture</button>
+        <a id="download" class="button" href="sample.jpg" hidden>Download the result</a>
+        <button id="reset" type="button" hidden>Start over</button>
+        <input id="file" type="file" accept="image/*" hidden>
+      </div>
+
+      <p class="privacy">Your picture never leaves your browser. Nothing gets uploaded.</p>
+
+      <h2>Want this on your Ghost site?</h2>
+      <p>
+        If you host Ghost yourself, <a href="https://github.com/magicpages/kalotyp#install-it">install it with two files</a>.
+        Sites hosted with <a href="https://www.magicpages.co">Magic Pages</a> already have it.
+      </p>
+      <p>
+        The code is <a href="https://github.com/magicpages/kalotyp">on GitHub</a>. If something doesn't
+        work, <a href="https://github.com/magicpages/kalotyp/issues">tell us there</a>.
+      </p>
+    </main>
+
+    <script type="module" src="demo.js"></script>
+  </body>
+</html>

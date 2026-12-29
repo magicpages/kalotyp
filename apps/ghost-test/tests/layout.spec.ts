@@ -243,7 +243,12 @@ test('a small crop can still be moved', async ({ page }) => {
   }
   const body = page.locator('.kalotyp-stage-body');
   // The crop is redrawn a frame after the field changes.
-  await expect.poll(async () => (await body.boundingBox())?.width).toBeLessThan(48);
+  await expect
+    .poll(async () => {
+      const now = await body.boundingBox();
+      return Math.max(now?.width ?? 999, now?.height ?? 999);
+    })
+    .toBeLessThan(48);
   const box = await body.boundingBox();
   if (!box) throw new Error('no crop');
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];

@@ -61,7 +61,7 @@ export function mountResizeUtility(options: MountResizeOptions): MountResizeHand
       commit();
     },
     onLockChange: (locked) => {
-      store.set(setLockAspect(store.get(), locked));
+      store.set(setLockAspect(store.get(), locked, upstream));
       commit();
     },
   });
@@ -81,8 +81,8 @@ export function mountResizeUtility(options: MountResizeOptions): MountResizeHand
     if (panel.widthInput.valueAsNumber !== out.width) panel.widthInput.value = String(out.width);
     if (panel.heightInput.valueAsNumber !== out.height)
       panel.heightInput.value = String(out.height);
-    const scale = (out.width / upstream.width + out.height / upstream.height) / 2;
-    const percentDisplay = Math.round(scale * 1000) / 10;
+    const percent = (state.scaleX + state.scaleY) / 2;
+    const percentDisplay = Math.round(percent * 1000) / 10;
     if (Number.parseFloat(panel.percentInput.value || '0') !== percentDisplay) {
       panel.percentInput.value = String(percentDisplay);
     }
@@ -152,10 +152,13 @@ function buildResizePanel(options: ResizePanelOptions): ResizePanel {
   container.setAttribute('role', 'group');
   container.setAttribute('aria-label', 'Resize');
 
+  // A picture that is already larger may keep its size.
+  const maxWidth = Math.max(RESIZE_MAX_DIMENSION, options.upstream.width);
+  const maxHeight = Math.max(RESIZE_MAX_DIMENSION, options.upstream.height);
   const widthInput = makeNumberInput({
     label: 'Width (px)',
     min: RESIZE_MIN_DIMENSION,
-    max: RESIZE_MAX_DIMENSION,
+    max: maxWidth,
     step: 1,
     value: options.upstream.width,
     onChange: options.onWidthChange,
@@ -163,7 +166,7 @@ function buildResizePanel(options: ResizePanelOptions): ResizePanel {
   const heightInput = makeNumberInput({
     label: 'Height (px)',
     min: RESIZE_MIN_DIMENSION,
-    max: RESIZE_MAX_DIMENSION,
+    max: maxHeight,
     step: 1,
     value: options.upstream.height,
     onChange: options.onHeightChange,
@@ -203,7 +206,7 @@ function buildResizePanel(options: ResizePanelOptions): ResizePanel {
   // panel a single tidy row in line with Crop / Flip / Rotate.
   summary.textContent = `${options.upstream.width} × ${options.upstream.height}px`;
 
-  container.title = `Maximum ${RESIZE_MAX_DIMENSION}px on either axis`;
+  container.title = `Maximum ${maxWidth} × ${maxHeight}px`;
 
   // Single flat row — the panel container is flex-row+wrap+centred
   // (transform.css). Width / [lock] / Height puts the chain-link

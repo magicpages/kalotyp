@@ -78,11 +78,15 @@ export function setPercent(
   return { ...state, scaleX: scale, scaleY: scale };
 }
 
-export function setLockAspect(state: ResizeState, locked: boolean): ResizeState {
+export function setLockAspect(
+  state: ResizeState,
+  locked: boolean,
+  upstream: { readonly width: number; readonly height: number },
+): ResizeState {
   if (state.lockAspect === locked) return state;
   if (!locked) return { ...state, lockAspect: false };
   // Average the two scales so neither axis arbitrarily wins on lock.
-  const merged = (state.scaleX + state.scaleY) / 2;
+  const merged = Math.min((state.scaleX + state.scaleY) / 2, maxScale(upstream));
   return { scaleX: merged, scaleY: merged, lockAspect: true };
 }
 

@@ -62,6 +62,29 @@ describe('attachPointerDrag', () => {
     expect(document.activeElement).toBe(stage);
   });
 
+  it('lets a field apply what was typed before the drag reads the state', () => {
+    detach();
+    const field = document.createElement('input');
+    stage.append(field);
+    field.addEventListener('blur', () => log.push('typed value applied'));
+    field.focus();
+    detach = attachPointerDrag(handle, () => {
+      log.push('drag starts');
+      return null;
+    });
+    press(handle, 'pointerdown', 1);
+    expect(log).toEqual(['typed value applied', 'drag starts']);
+  });
+
+  it('stays where the pointer is when Shift is pressed after a pause', async () => {
+    press(handle, 'pointerdown', 1, 10);
+    press(handle, 'pointermove', 1, 30);
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', shiftKey: true }));
+    press(handle, 'pointerup', 1, 30);
+    expect(log).toEqual(['move 30', 'move 30', 'commit']);
+  });
+
   it('drops a drag that is still going when detached', () => {
     press(handle, 'pointerdown', 1);
     press(handle, 'pointermove', 1, 30);

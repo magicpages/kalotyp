@@ -33,13 +33,14 @@ export function attachPointerDrag(
   const onPointerDown = (event: PointerEvent): void => {
     // A second finger is a pinch, never a second drag.
     if (event.button !== 0 || event.isPrimary === false) return;
+    // The default prevented below would have moved focus here; without it the arrow keys
+    // would still go to the button pressed before. First of all, because a field that
+    // loses focus applies what was typed, and the drag starts from that.
+    element.closest<HTMLElement>('.kalotyp-stage')?.focus({ preventScroll: true });
     const handlers = factory(event);
     if (!handlers) return;
     // Left to bubble: the stage counts pointers to recognise a pinch.
     event.preventDefault();
-    // The prevented default would have moved focus here; without it the arrow keys
-    // would still go to the button pressed before.
-    element.closest<HTMLElement>('.kalotyp-stage')?.focus({ preventScroll: true });
 
     try {
       element.setPointerCapture(event.pointerId);
@@ -55,6 +56,7 @@ export function attachPointerDrag(
     // Track the latest shift state so a key-up/key-down between
     // pointer moves still flushes a frame with the new constraint.
     let lastShiftKey = event.shiftKey;
+    let lastPoint = { clientX: event.clientX, clientY: event.clientY };
 
     const flush = (): void => {
       rafScheduled = false;
@@ -75,11 +77,8 @@ export function attachPointerDrag(
     const onPointerMove = (moveEvent: PointerEvent): void => {
       if (moveEvent.pointerId !== event.pointerId) return;
       lastShiftKey = moveEvent.shiftKey;
-      schedule({
-        clientX: moveEvent.clientX,
-        clientY: moveEvent.clientY,
-        shiftKey: moveEvent.shiftKey,
-      });
+      lastPoint = { clientX: moveEvent.clientX, clientY: moveEvent.clientY };
+      schedule({ ...lastPoint, shiftKey: moveEvent.shiftKey });
     };
 
     // Re-apply the gesture with the new constraint when the user
@@ -88,15 +87,10 @@ export function attachPointerDrag(
       if (keyEvent.key !== 'Shift') return;
       if (keyEvent.shiftKey === lastShiftKey) return;
       lastShiftKey = keyEvent.shiftKey;
-      // Use the last committed/pending pointer position; if neither
-      // exists yet (no pointermove since pointerdown), use the
-      // pointerdown coords.
-      const last = pendingPoint;
-      const x = last?.clientX ?? event.clientX;
-      const y = last?.clientY ?? event.clientY;
-      schedule({ clientX: x, clientY: y, shiftKey: keyEvent.shiftKey });
+      schedule({ ...lastPoint, shiftKey: keyEvent.shiftKey });
     };
 
+    // Capture stays until the finger lifts: a pinch may go on from here, past the stage's edge.
     const stopListening = (): void => {
       abandon = undefined;
       pendingPoint = undefined;
@@ -106,11 +100,6 @@ export function attachPointerDrag(
       element.removeEventListener('pointercancel', onPointerCancel);
       window.removeEventListener('keydown', onKeyToggle);
       window.removeEventListener('keyup', onKeyToggle);
-      try {
-        element.releasePointerCapture(event.pointerId);
-      } catch {
-        // Already released or never captured; nothing to do.
-      }
     };
 
     const finish = (committed: boolean): void => {

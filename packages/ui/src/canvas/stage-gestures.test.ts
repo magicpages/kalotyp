@@ -122,13 +122,16 @@ describe('attachStageGestures', () => {
   });
 
   it('a two-finger pan (parallel motion) drives pan without changing zoom', () => {
+    const zooms: number[] = [];
+    controller.subscribe(({ transform }) => zooms.push(transform.zoom));
     dispatch(stage, 'pointerdown', { clientX: 400, clientY: 400, pointerId: 1 });
     dispatch(stage, 'pointerdown', { clientX: 600, clientY: 400, pointerId: 2 });
     dispatch(stage, 'pointermove', { clientX: 450, clientY: 400, pointerId: 1 });
     dispatch(stage, 'pointermove', { clientX: 650, clientY: 400, pointerId: 2 });
     dispatch(stage, 'pointerup', { clientX: 650, clientY: 400, pointerId: 2 });
     const t = controller.getTransform();
-    expect(t.zoom).toBe(1);
+    // Not even for a moment: that is the jitter one would see.
+    expect(new Set(zooms)).toEqual(new Set([1]));
     expect(t.panX).toBeCloseTo(50);
     expect(t.panY).toBeCloseTo(0);
   });

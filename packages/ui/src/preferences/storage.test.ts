@@ -72,6 +72,14 @@ describe('loadPreferences / savePreferences', () => {
     expect(prefs.rememberAnnotationColor).toBe(DEFAULT_PREFERENCES.rememberAnnotationColor);
   });
 
+  it('keeps the choice made before the setting was renamed', () => {
+    localStorage.setItem(
+      'kalotyp:prefs:v1:site-a',
+      JSON.stringify({ rememberAnnotationStyle: false }),
+    );
+    expect(loadPreferences('site-a').rememberAnnotationColor).toBe(false);
+  });
+
   it('returns defaults on a corrupt JSON payload', () => {
     localStorage.setItem('kalotyp:prefs:v1:site-a', '{not-json');
     expect(loadPreferences('site-a')).toEqual(DEFAULT_PREFERENCES);

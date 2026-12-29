@@ -198,3 +198,73 @@ test('double-clicking a text edits it, dragging it does not', async ({ page }) =
   await page.keyboard.type(' two');
   await expect(editor).toHaveValue('One two');
 });
+
+test('Escape closes an open text, even after pressing Bold', async ({ page }) => {
+  await openEditor(page, { width: 1280, height: 800 });
+  await tool(page, 'annotate').click();
+  await page.locator('.kalotyp-annotate-tool[data-tool="text"]').click();
+  await page.mouse.click(500, 300);
+  await page.keyboard.type('One');
+  await page.getByRole('button', { name: 'Bold' }).click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.kalotyp-annotate-text-editor')).toBeHidden();
+  await expect(page.locator('.kalotyp-annotate-delete')).toBeVisible();
+});
+
+test('changing the color of a shape keeps its width, also in the controls', async ({ page }) => {
+  await openEditor(page, { width: 1280, height: 800 });
+  await tool(page, 'annotate').click();
+  const draw = async (y: number) => {
+    await page.locator('.kalotyp-annotate-tool[data-tool="rect"]').click();
+    await page.mouse.move(400, y);
+    await page.mouse.down();
+    await page.mouse.move(600, y + 100, { steps: 4 });
+    await page.mouse.up();
+  };
+  const width = page.locator('.kalotyp-annotate-stroke');
+  await draw(200);
+  await width.fill('20');
+  await draw(400);
+  await width.fill('6');
+  await page.locator('.kalotyp-annotate-tool[data-tool="select"]').click();
+  await page.mouse.click(400, 250);
+  await expect(width).toHaveValue('20');
+  await page.locator('.kalotyp-annotate-swatch').nth(3).click();
+  await expect(width).toHaveValue('20');
+});
+
+test('a small crop can still be moved', async ({ page }) => {
+  await openEditor(page, { width: 1280, height: 800 });
+  await page.locator('.kalotyp-crop-panel .kalotyp-numbers-button').click();
+  const field = (name: string) => page.getByLabel(`${name} (pixels)`);
+  for (const name of ['Width', 'Height']) {
+    await field(name).fill('45');
+    await field(name).press('Tab');
+  }
+  const body = page.locator('.kalotyp-stage-body');
+  // The crop is redrawn a frame after the field changes.
+  await expect.poll(async () => (await body.boundingBox())?.width).toBeLessThan(48);
+  const box = await body.boundingBox();
+  if (!box) throw new Error('no crop');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 200, y + 100, { steps: 4 });
+  await page.mouse.up();
+  await expect(field('Width')).toHaveValue('45');
+  await expect(field('Left')).not.toHaveValue('0');
+});
+
+test('phone: Tab stays inside the editor when controls are hidden', async ({ page }) => {
+  await openEditor(page, { width: 390, height: 844 });
+  await tool(page, 'finetune').click();
+  await page.getByRole('button', { name: 'Close image editor' }).focus();
+  for (const key of ['Shift+Tab', 'Tab']) {
+    await page.keyboard.press(key);
+    await expect(page.locator('.pintura-editor :focus')).toBeVisible();
+  }
+  await expect(page.getByRole('button', { name: 'Close image editor' })).toBeFocused();
+  await page.getByRole('button', { name: 'Contrast', exact: true }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Contrast adjustment')).toBeFocused();
+});

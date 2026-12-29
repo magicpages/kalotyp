@@ -139,10 +139,11 @@ function mergeWithDefaults(partial: Partial<KalotypPreferences>): KalotypPrefere
     typeof partial.outputStripMetadata === 'boolean'
       ? partial.outputStripMetadata
       : DEFAULT_PREFERENCES.outputStripMetadata;
+  // Before 1.0 this was `rememberAnnotationStyle`. Whoever turned it off keeps it off.
+  const { rememberAnnotationStyle } = partial as { rememberAnnotationStyle?: unknown };
+  const remember = partial.rememberAnnotationColor ?? rememberAnnotationStyle;
   const rememberAnnotationColor =
-    typeof partial.rememberAnnotationColor === 'boolean'
-      ? partial.rememberAnnotationColor
-      : DEFAULT_PREFERENCES.rememberAnnotationColor;
+    typeof remember === 'boolean' ? remember : DEFAULT_PREFERENCES.rememberAnnotationColor;
   const lastAnnotationColor =
     typeof partial.lastAnnotationColor === 'string'
       ? partial.lastAnnotationColor

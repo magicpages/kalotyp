@@ -60,6 +60,8 @@ export function buildFinetunePanel(options: FinetunePanelOptions): FinetunePanel
     pick.addEventListener('click', () => {
       show(key);
       container.dataset.editing = '';
+      // On narrow screens the slider replaces the list, and the button with it.
+      if (pick.offsetParent === null) controls.get(key)?.slider.focus();
     });
     list.appendChild(pick);
 

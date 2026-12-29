@@ -145,7 +145,11 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
     // parses and renders — `textContent` would print the markup as
     // literal text inside the button.
     button.innerHTML = def.icon;
-    button.addEventListener('click', () => options.onSelectTool(def.id));
+    button.addEventListener('click', () => {
+      options.onSelectTool(def.id);
+      // On narrow screens the options replace the tools, and this button with them.
+      if (button.offsetParent === null) (insertButton.disabled ? back : insertButton).focus();
+    });
     toolbar.appendChild(button);
     toolButtons.set(def.id, button);
   }

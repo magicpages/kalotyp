@@ -135,8 +135,8 @@ export function mountFrameUtility(options: MountFrameOptions): MountFrameHandle 
     // Whole pixels, or a hairline of the picture shows around rounded corners.
     const dx = Math.round(viewport.displayRect.x);
     const dy = Math.round(viewport.displayRect.y);
-    const dw = Math.round(viewport.displayRect.width);
-    const dh = Math.round(viewport.displayRect.height);
+    const dw = Math.max(1, Math.round(viewport.displayRect.width));
+    const dh = Math.max(1, Math.round(viewport.displayRect.height));
 
     // For polaroid we need to draw the polaroid border first then
     // the source image inset by its inner-edge thickness. For the

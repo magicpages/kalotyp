@@ -127,11 +127,7 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
 
   editor.addEventListener('input', onInput);
   editor.addEventListener('keydown', onKeyDown);
-  const stopEscape = onEscape(() => {
-    if (activeShape === null) return false;
-    options.onCancel();
-    return true;
-  });
+  let stopEscape = (): void => {};
   document.addEventListener('pointerdown', onPointerDownOutside, true);
 
   /**
@@ -164,6 +160,13 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
       editor.value = shape.text;
       applyStyles(shape, viewport);
       openedAt = performance.now();
+      // Registered per session: the newest handler goes first, so an open text
+      // gets Escape before the selection under it.
+      stopEscape();
+      stopEscape = onEscape(() => {
+        options.onCancel();
+        return true;
+      });
       // Focus right away: phones only open their keyboard during the tap itself.
       placeCaretAtEnd();
       // And again when the layout has settled: the press that opened the editor
@@ -185,6 +188,7 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
     },
     close(): void {
       activeShape = null;
+      stopEscape();
       editor.style.display = 'none';
       editor.blur();
     },

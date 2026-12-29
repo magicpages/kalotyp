@@ -208,20 +208,7 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       if (selected?.kind !== 'text') return;
       store.update((current) => replaceShape(current, { ...selected, text }));
     },
-    onCommit: () => {
-      const selected = selectedShapeOf(store.get());
-      editingTextId = null;
-      textEditor.close();
-      // Drop the text shape entirely if the user committed an empty
-      // string — a blank text shape has no representation.
-      if (selected?.kind === 'text' && selected.text.trim().length === 0) {
-        store.update((current) => deleteShape(current, selected.id));
-      }
-      commit();
-      // Switch back to select so subsequent clicks pick existing
-      // shapes rather than spawning a fresh empty text.
-      store.update((current) => setActiveTool(current, 'select'));
-    },
+    onCommit: () => finishText(),
     onCancel: () => {
       const selected = selectedShapeOf(store.get());
       editingTextId = null;
@@ -234,6 +221,22 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       store.update((current) => setActiveTool(current, 'select'));
     },
   });
+
+  /** Keep the typed text and close the editor. Does nothing when no text is open. */
+  function finishText(): void {
+    if (editingTextId === null) return;
+    const selected = selectedShapeOf(store.get());
+    editingTextId = null;
+    textEditor.close();
+    // Drop the text shape entirely if it's empty: a blank text has no representation.
+    if (selected?.kind === 'text' && selected.text.trim().length === 0) {
+      store.update((current) => deleteShape(current, selected.id));
+    }
+    commit();
+    // Switch back to select so subsequent clicks pick existing
+    // shapes rather than spawning a fresh empty text.
+    store.update((current) => setActiveTool(current, 'select'));
+  }
 
   // ----- Pointer dispatch on the hit area -----
   const removeHitDrag = attachPointerDrag(stage.hitArea, (event) => {
@@ -538,6 +541,7 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     canDelete: initialState.selectedId !== null,
     coordInputs: coordInputs.container,
     onSelectTool: (tool) => {
+      finishText();
       store.update((current) => setActiveTool(current, tool));
     },
     onColorChange: (color) => {
@@ -574,11 +578,16 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     onDeleteSelected: () => {
       const id = store.get().selectedId;
       if (!id) return;
+      if (id === editingTextId) {
+        editingTextId = null;
+        textEditor.close();
+      }
       store.update((current) => deleteShape(current, id));
       commit();
     },
     onInsertAtCenter: () => insertDefaultAtCenter(),
     onBack: () => {
+      finishText();
       store.update((current) => selectShape(setActiveTool(current, 'select'), null));
     },
   });
@@ -644,11 +653,9 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       // default arrow, `text` → I-beam, others → crosshair.
       stage.container.dataset.tool = next.activeTool;
     }
-    if (next.currentStyle !== lastStyle) {
-      lastStyle = next.currentStyle;
-      panel.setStyle(next.currentStyle);
-    }
-    if (selectionChanged || toolChanged) {
+    const styleChanged = next.currentStyle !== lastStyle;
+    lastStyle = next.currentStyle;
+    if (selectionChanged || toolChanged || styleChanged || (shapesChanged && next.selectedId)) {
       syncToolControls(next);
     }
     selectionLayer.update(shapeForHandles(next), viewport);

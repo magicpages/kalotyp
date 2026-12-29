@@ -97,8 +97,9 @@
  * against busy image content; a soft shadow gives it weight without
  * looking heavy. */
 .kalotyp-handle[data-shape="circle"] {
-  width: 24px;
-  height: 24px;
+  box-sizing: border-box;
+  width: var(--kalotyp-bracket, 24px);
+  height: var(--kalotyp-bracket, 24px);
   /* Brackets on the inside of the corner: they stay visible on any
    * background, and don't get cut off when the crop fills the stage. */
   --bracket: 4px solid #fff;

@@ -120,10 +120,24 @@
     border-radius: 50%;
   }
 
+  /* Grow outwards only, so a small crop keeps a middle to move it by. */
   .kalotyp-handle[data-shape="circle"]::before {
     content: "";
     position: absolute;
-    inset: -12px;
+    width: 44px;
+    height: 44px;
+  }
+  .kalotyp-handle[data-direction^="t"][data-shape="circle"]::before {
+    bottom: 0;
+  }
+  .kalotyp-handle[data-direction^="b"][data-shape="circle"]::before {
+    top: 0;
+  }
+  .kalotyp-handle[data-direction$="l"][data-shape="circle"]::before {
+    right: 0;
+  }
+  .kalotyp-handle[data-direction$="r"][data-shape="circle"]::before {
+    left: 0;
   }
   .kalotyp-handle[data-shape="edge"][data-direction="t"]::before,
   .kalotyp-handle[data-shape="edge"][data-direction="b"]::before {

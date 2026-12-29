@@ -101,7 +101,14 @@ export function mountRedactUtility(options: MountRedactOptions): MountRedactHand
   function paintImage(): void {
     const rect = stage.container.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return;
-    paintRedactImageLayer(stage.imageCanvas, source, rect.width, rect.height, viewport);
+    paintRedactImageLayer(
+      stage.imageCanvas,
+      source,
+      store.get().regions,
+      rect.width,
+      rect.height,
+      viewport,
+    );
   }
 
   function paintRegions(): void {
@@ -358,6 +365,7 @@ export function mountRedactUtility(options: MountRedactOptions): MountRedactHand
     const selectionChanged = next.selectedId !== lastSelected;
     if (regionsChanged) {
       lastRegions = next.regions;
+      paintImage();
       paintRegions();
     }
     if (selectionChanged) {

@@ -3,6 +3,7 @@ import * as bakeCanvas from '../canvas/bake-canvas.js';
 import type { OutputState } from '../output/state.js';
 import type { SourceImage } from '../plugins/utility.js';
 import { canEncodeMime, deriveOutputName, encodeSourceImage, resolveOutputMime } from './encode.js';
+import * as exif from './exif.js';
 import * as webCodecs from './webp/webcodecs-webp.js';
 
 const VP8_MAX_DIMENSION = 16383;
@@ -118,10 +119,10 @@ describe('encodeSourceImage', () => {
   const webpState: OutputState = { mimeChoice: 'image/webp', quality: 0.7, stripMetadata: true };
 
   function stubCanvas() {
-    // jsdom has no canvas; the encoders under test only need `drawImage`.
+    // jsdom has no canvas; the encoders under test only need these two.
     const fakeBake = {
       kind: 'offscreen',
-      canvas: { getContext: () => ({ drawImage: () => undefined }) },
+      canvas: { getContext: () => ({ drawImage: () => undefined, fillRect: () => undefined }) },
     } as unknown as bakeCanvas.BakeCanvas;
     vi.spyOn(bakeCanvas, 'createBakeCanvas').mockReturnValue(fakeBake);
     const canvasEncode = vi
@@ -183,9 +184,36 @@ describe('encodeSourceImage', () => {
     expect(file.type).toBe('image/png');
     expect(canvasEncode).toHaveBeenCalledWith(expect.anything(), 'image/png', 0.7);
   });
+
+  it.each([
+    [false, 1],
+    [true, 0],
+  ])(
+    'keeps the metadata when asked to, but never for a redacted picture (redacted: %s)',
+    async (redacted, copies) => {
+      stubSupport({ 'image/png': true, 'image/jpeg': true });
+      stubCanvas();
+      const copy = vi.spyOn(exif, 'copyJpegExif').mockImplementation(async ({ output }) => output);
+      await encodeSourceImage(
+        { ...sourceOf(800, 600), mimeType: 'image/jpeg' },
+        {
+          output: { mimeChoice: 'auto', quality: 0.9, stripMetadata: false },
+          sourceBlob: new Blob(['photo'], { type: 'image/jpeg' }),
+          redacted,
+        },
+      );
+      expect(copy).toHaveBeenCalledTimes(copies);
+    },
+  );
 });
 
 describe('deriveOutputName', () => {
+  it('can hide the source name behind a random one', () => {
+    const name = deriveOutputName('https://cdn.example/passport.jpg', 'image/jpeg', true);
+    expect(name).toMatch(/^image-[0-9a-f]{16}\.jpg$/);
+    expect(deriveOutputName('passport.jpg', 'image/jpeg', true)).not.toBe(name);
+  });
+
   it('keeps the basename of a URL, replacing the extension to match MIME', () => {
     expect(deriveOutputName('https://cdn.example/path/photo-123.jpg', 'image/jpeg')).toBe(
       'photo-123.jpg',

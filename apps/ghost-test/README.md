@@ -12,6 +12,7 @@ The suite runs Playwright specs against a containerised Ghost and an HTTP server
 - **`filter.spec.ts`** / **`finetune.spec.ts`** — colour adjustment panels.
 - **`axe.spec.ts`** — `@axe-core/playwright` runs against every panel; zero violations is the gate.
 - **`keyboard-only.spec.ts`** — full keyboard-only walkthrough of the editor; auto-runs on chromium and mobile-chromium projects.
+- **`redact.spec.ts`** — redacted text can't be read in the saved file. Needs no Ghost; runs in CI with the accessibility specs.
 - **`mobile.spec.ts`** / **`zoom.spec.ts`** — touch-emulated gestures, viewport pan/zoom math under landscape and portrait.
 
 ## Running locally

@@ -48,6 +48,11 @@ export interface EncodeOptions {
    * always stripped (the canvas re-encode strips unconditionally).
    */
   readonly sourceBlob?: Blob;
+  /**
+   * Part of the picture was redacted: give the file a random name and leave the
+   * source's metadata out, such as where and when it was taken.
+   */
+  readonly redacted?: boolean;
 }
 
 /**
@@ -99,10 +104,16 @@ async function canEncodeMimeAtSize(
 
 /**
  * Derive the output filename. `name.ext` → `name.<ext-of-mime>`,
- * otherwise `kalotyp-image.<ext>`.
+ * otherwise `kalotyp-image.<ext>`. `hideSourceName` gives a random name, because
+ * the source's name leads readers to the original file, which stays online.
  */
-export function deriveOutputName(sourceName: string | undefined, mimeType: string): string {
+export function deriveOutputName(
+  sourceName: string | undefined,
+  mimeType: string,
+  hideSourceName = false,
+): string {
   const ext = extensionForMime(mimeType);
+  if (hideSourceName) return `image-${randomId()}.${ext}`;
   if (!sourceName) return `kalotyp-image.${ext}`;
   const basename = lastPathSegment(sourceName);
   if (!basename) return `kalotyp-image.${ext}`;
@@ -129,11 +140,12 @@ export async function encodeSourceImage(
     ctx.drawImage(source.bitmap, 0, 0);
   }
   const { blob: baseBlob, mimeType } = await encodeBake(bake, resolvedMime, quality);
-  const name = deriveOutputName(options.sourceName, mimeType);
+  const name = deriveOutputName(options.sourceName, mimeType, options.redacted);
   // EXIF can only be re-attached on JPEG → JPEG; canvas re-encoding strips
   // unconditionally, so this is the only place metadata can survive.
   const shouldPreserveMetadata =
     options.output?.stripMetadata === false &&
+    !options.redacted &&
     mimeType === 'image/jpeg' &&
     source.mimeType === 'image/jpeg' &&
     options.sourceBlob !== undefined;
@@ -168,6 +180,12 @@ function extensionForMime(mime: string): string {
   if (mime === 'image/avif') return 'avif';
   const subtype = mime.split('/')[1];
   return subtype && subtype.length > 0 ? subtype : 'bin';
+}
+
+function randomId(): string {
+  // Not `randomUUID`: it is missing on http:// pages.
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function lastPathSegment(name: string): string | undefined {

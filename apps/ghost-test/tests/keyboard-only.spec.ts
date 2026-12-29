@@ -80,8 +80,8 @@ test('keyboard-only: open → crop → rotate → annotate → finetune → save
     const coordsRow = page.locator('.kalotyp-annotate-coords');
     await expect(coordsRow).toBeVisible();
     const inputs = coordsRow.locator('.kalotyp-annotate-coords-input');
-    await expect(inputs.first()).toBeVisible();
-    await inputs.first().focus();
+    // Insert moves the focus here a frame later; typing before that loses keys.
+    await expect(inputs.first()).toBeFocused();
     await page.keyboard.press('Control+A');
     await page.keyboard.type('120');
     await page.keyboard.press('Tab');
@@ -96,7 +96,7 @@ test('keyboard-only: open → crop → rotate → annotate → finetune → save
   await page.locator('.kalotyp-annotate-insert').focus();
   await page.keyboard.press('Enter');
   const textEditor = page.locator('.kalotyp-annotate-text-editor');
-  await expect(textEditor).toBeVisible();
+  await expect(textEditor).toBeFocused();
   await page.keyboard.type('Hello');
   await expect(textEditor).toHaveValue('Hello');
   // Plain Enter adds a newline and keeps the editor open.
@@ -130,7 +130,7 @@ test('keyboard-only: open → crop → rotate → annotate → finetune → save
   await page.locator('.kalotyp-redact-insert').focus();
   await page.keyboard.press('Enter');
   const redactCoordsRow = page.locator('.kalotyp-redact-coords');
-  await expect(redactCoordsRow).toBeVisible();
+  await expect(redactCoordsRow.locator('.kalotyp-redact-coords-input').first()).toBeFocused();
   const widthInput = redactCoordsRow.locator('.kalotyp-redact-coords-input[data-field="width"]');
   await widthInput.focus();
   await page.keyboard.press('Control+A');

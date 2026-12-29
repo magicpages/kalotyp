@@ -718,6 +718,88 @@ describe('openDefaultEditor (Ghost contract)', () => {
     expect(bakes).toBe(1);
   });
 
+  describe('while a slow bake runs', () => {
+    const CROP = '.kalotyp-util-nav-button[data-utility-id="crop"]';
+    const SAVE = '.kalotyp-button-export';
+
+    /** Turn the picture, then press `button`, whose bake runs until `finish`. */
+    async function openWithSlowRotate(button = CROP) {
+      let finish: () => void = () => {};
+      let store: Store<RotateState> | undefined;
+      const mountCrop = vi.fn(() => ({ destroy: () => {} }));
+      const bake = vi.fn(
+        (_state: RotateState, source: SourceImage) =>
+          new Promise<SourceImage>((resolve) => {
+            finish = () => resolve(source);
+          }),
+      );
+      const base = makeStubDeps();
+      const rotate = base.createRotatePlugin({ panelHost: document.body });
+      const crop = base.createCropPlugin({
+        presets: [],
+        presetFilter: undefined,
+        panelHost: document.body,
+      });
+      const encode = vi.fn(base.encodeSourceImage);
+      const editor = openDefaultEditor(
+        { src: sourceFile, util: 'rotate' },
+        makeStubDeps({
+          encodeSourceImage: encode,
+          createCropPlugin: () => ({ ...crop, mount: mountCrop }),
+          createRotatePlugin: () => ({
+            ...rotate,
+            mount: (_host, _ctx, given) => {
+              store = given;
+              return { destroy: () => {} };
+            },
+            bake,
+          }),
+        }),
+      );
+      await vi.waitFor(() => expect(store).toBeDefined());
+      store?.set({ quarterTurns: 1 });
+      document.querySelector<HTMLButtonElement>(button)?.click();
+      return { editor, bake, encode, mountCrop, finish: () => finish() };
+    }
+
+    it('blocks the picture and the panel, whose changes would be lost', async () => {
+      const { mountCrop, finish } = await openWithSlowRotate();
+      const stage = document.querySelector<HTMLElement>('.kalotyp-stage');
+      const panel = document.querySelector<HTMLElement>('.kalotyp-util-main');
+      expect([stage?.inert, panel?.inert]).toEqual([true, true]);
+      finish();
+      await vi.waitFor(() => expect(mountCrop).toHaveBeenCalledOnce());
+      expect([stage?.inert, panel?.inert]).toEqual([false, false]);
+    });
+
+    it('saves only once the bake is done', async () => {
+      const { bake, encode, finish } = await openWithSlowRotate();
+      document.querySelector<HTMLButtonElement>('.kalotyp-button-export')?.click();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(bake).toHaveBeenCalledOnce();
+      expect(encode).not.toHaveBeenCalled();
+      finish();
+      await vi.waitFor(() => expect(encode).toHaveBeenCalledOnce());
+    });
+
+    it('ignores a tab click during a save, which would unlock the editor', async () => {
+      const { bake, encode, finish } = await openWithSlowRotate(SAVE);
+      expect(bake).toHaveBeenCalledOnce();
+      document.querySelector<HTMLButtonElement>(CROP)?.click();
+      expect(bake).toHaveBeenCalledOnce();
+      finish();
+      await vi.waitFor(() => expect(encode).toHaveBeenCalledOnce());
+    });
+
+    it('opens no tab in an editor that was closed meanwhile', async () => {
+      const { editor, mountCrop, finish } = await openWithSlowRotate();
+      editor.destroy();
+      finish();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(mountCrop).not.toHaveBeenCalled();
+    });
+  });
+
   it('honours `util` to set the initial active utility', async () => {
     openDefaultEditor({ src: sourceFile, util: 'rotate' }, makeStubDeps());
     await vi.waitFor(() => {
@@ -847,6 +929,63 @@ describe('openDefaultEditor (Ghost contract)', () => {
     await vi.waitFor(() => {
       expect(rotateStore.get().quarterTurns).toBe(0);
     });
+  });
+
+  it('waits for a running undo before it saves, so a redacted picture keeps its random name', async () => {
+    const stores: { rotate?: Store<RotateState>; redact?: Store<RedactState> } = {};
+    let bus: EventBus<EditorEvents> | undefined;
+    const base = makeStubDeps();
+    const rotate: UtilityPlugin<RotateState> = {
+      ...base.createRotatePlugin({ panelHost: document.body }),
+      mount: (_host, _ctx, store) => {
+        stores.rotate = store;
+        return { destroy: () => {} };
+      },
+    };
+    const redact: UtilityPlugin<RedactState> = {
+      ...base.createRedactPlugin({ panelHost: document.body }),
+      mount: (_host, ctx, store) => {
+        stores.redact = store;
+        bus = ctx.bus;
+        return { destroy: () => {} };
+      },
+    };
+    let finishReplay: () => void = () => {};
+    const encode = vi.fn(base.encodeSourceImage);
+    const deps = makeStubDeps({
+      createRotatePlugin: () => rotate,
+      createRedactPlugin: () => redact,
+      encodeSourceImage: encode,
+      runUtilityChain: (_links, source) =>
+        new Promise((resolve) => {
+          finishReplay = () => resolve(source);
+        }),
+    });
+    openDefaultEditor({ src: sourceFile, util: 'rotate' }, deps);
+    const tab = (id: string) =>
+      document.querySelector<HTMLButtonElement>(
+        `.kalotyp-util-nav-button[data-utility-id="${id}"]`,
+      );
+    const isOn = (id: string) =>
+      vi.waitFor(() => expect(tab(id)?.getAttribute('aria-selected')).toBe('true'));
+
+    await vi.waitFor(() => expect(stores.rotate).toBeDefined());
+    stores.rotate?.set({ quarterTurns: 1 });
+    tab('redact')?.click();
+    await isOn('redact');
+    await vi.waitFor(() => expect(stores.redact).toBeDefined());
+    const region = { id: 'r_1', x: 0, y: 0, width: 50, height: 50 };
+    stores.redact?.set({ regions: [{ ...region, mode: 'solid', color: '#000000' }] });
+    bus?.emit('commit', { utility: 'redact' });
+    tab('crop')?.click();
+    await isOn('crop');
+
+    document.querySelector<HTMLButtonElement>('.kalotyp-history-undo')?.click();
+    document.querySelector<HTMLButtonElement>('.kalotyp-button-export')?.click();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    finishReplay();
+    await vi.waitFor(() => expect(encode).toHaveBeenCalledOnce());
+    expect(encode.mock.calls[0]?.[1]).toMatchObject({ redacted: true });
   });
 
   it('keyboard shortcut Ctrl+Z triggers undo', async () => {

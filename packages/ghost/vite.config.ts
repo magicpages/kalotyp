@@ -1,5 +1,10 @@
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+
+const license = readFileSync(resolve(__dirname, '../../LICENSE'), 'utf8');
+// People upload the two files on their own, without the package's LICENSE.
+const banner = `/*!\nKalotyp, https://github.com/magicpages/kalotyp\n\n${license}*/`;
 
 const aliasToSource = {
   '@magicpages/kalotyp-core': resolve(__dirname, '../core/src/index.ts'),
@@ -8,6 +13,23 @@ const aliasToSource = {
 };
 
 export default defineConfig({
+  plugins: [
+    {
+      // `postBanner` only reaches the JS.
+      name: 'css-licence',
+      enforce: 'post',
+      generateBundle: {
+        order: 'post',
+        handler(_options, bundle) {
+          for (const file of Object.values(bundle)) {
+            if (file.type === 'asset' && file.fileName.endsWith('.css')) {
+              file.source = `${banner}\n${file.source}`;
+            }
+          }
+        },
+      },
+    },
+  ],
   resolve: {
     alias: aliasToSource,
   },
@@ -36,6 +58,7 @@ export default defineConfig({
         // Rolldown-native `output.minify` forces a full JS minify. Don't remove
         // it: the gzip diff is small but the raw/parse cost is not.
         minify: true,
+        postBanner: banner,
         assetFileNames: (asset) => (asset.name === 'style.css' ? 'kalotyp.css' : '[name][extname]'),
       },
     },

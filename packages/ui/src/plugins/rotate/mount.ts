@@ -4,10 +4,10 @@ import {
   FREE_ANGLE_MAX,
   FREE_ANGLE_MIN,
   FREE_ANGLE_STEP,
-  largestInscribedRect,
   type RotateState,
   rotateClockwise,
   rotateCounterClockwise,
+  rotatedOutputSize,
   type SourceImage,
   type Store,
   setFreeAngle,
@@ -85,12 +85,8 @@ export function mountRotateUtility(options: MountRotateOptions): MountRotateHand
     const cx = display.x + display.width / 2;
     const cy = display.y + display.height / 2;
 
-    // Quarter-only turns: inscribed equals the (axis-swapped) source.
-    const inscribed = isQuarterOnly
-      ? state.quarterTurns % 2 === 0
-        ? { width: source.width, height: source.height }
-        : { width: source.height, height: source.width }
-      : largestInscribedRect(source, angleRad);
+    // The frame that will be saved.
+    const inscribed = rotatedOutputSize(source, state);
 
     paintPreview(preview.canvas, rect.width, rect.height, (ctx) => {
       // Rotated source centred on the displayRect, scaled to display px.

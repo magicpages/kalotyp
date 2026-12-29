@@ -302,6 +302,7 @@ export {
 } from './plugins/resize/state.js';
 export { bakeRotate } from './plugins/rotate/bake.js';
 export { largestInscribedRect } from './plugins/rotate/inscribe.js';
+export { rotatedOutputSize } from './plugins/rotate/output-size.js';
 export {
   effectiveAngleDeg,
   FREE_ANGLE_MAX,

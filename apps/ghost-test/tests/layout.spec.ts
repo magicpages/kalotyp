@@ -273,3 +273,20 @@ test('phone: Tab stays inside the editor when controls are hidden', async ({ pag
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Contrast adjustment')).toBeFocused();
 });
+
+test('undo after Escape takes back the last change to a text, not the text', async ({ page }) => {
+  await openEditor(page, { width: 1280, height: 800 });
+  await tool(page, 'annotate').click();
+  const editor = page.locator('.kalotyp-annotate-text-editor');
+  await page.locator('.kalotyp-annotate-tool[data-tool="text"]').click();
+  await page.mouse.click(500, 300);
+  await page.keyboard.type('One');
+  await page.keyboard.press('Escape');
+  await page.mouse.click(515, 320);
+  await page.keyboard.type(' two');
+  await page.keyboard.press('Escape');
+  await page.locator('.kalotyp-history-undo').click();
+  await page.locator('.kalotyp-annotate-tool[data-tool="text"]').click();
+  await page.mouse.click(515, 320);
+  await expect(editor).toHaveValue('One');
+});

@@ -209,17 +209,8 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       store.update((current) => replaceShape(current, { ...selected, text }));
     },
     onCommit: () => finishText(),
-    onCancel: () => {
-      const selected = selectedShapeOf(store.get());
-      editingTextId = null;
-      textEditor.close();
-      // If the user cancelled an empty text (the click that created
-      // it), drop the shape so we don't pollute the list.
-      if (selected?.kind === 'text' && selected.text.length === 0) {
-        store.update((current) => deleteShape(current, selected.id));
-      }
-      store.update((current) => setActiveTool(current, 'select'));
-    },
+    // Escape keeps the text too; undo takes it back.
+    onCancel: () => finishText(),
   });
 
   /** Keep the typed text and close the editor. Does nothing when no text is open. */

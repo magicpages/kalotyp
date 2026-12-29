@@ -47,6 +47,9 @@ export function positionHandles(input: PositionHandlesInput): void {
       '--kalotyp-bracket',
       `${Math.round(Math.min(BRACKET_MAX, Math.max(BRACKET_MIN, bracket)))}px`,
     );
+    // Room for a finger on the inside as well, once the crop is large enough: at
+    // the edge of the stage, part of the outside is cut off.
+    anchor.style.setProperty('--kalotyp-bracket-reach', bracket >= 40 ? '8px' : '0px');
   }
 
   const horizontalLength = Math.max(0, display.width - CORNER_INSET * 2);

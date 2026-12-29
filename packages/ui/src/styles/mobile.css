@@ -120,24 +120,24 @@
     border-radius: 50%;
   }
 
-  /* Grow outwards only, so a small crop keeps a middle to move it by. */
+  /* 20px outwards, and inwards only as far as the crop has room (position-handles.ts). */
   .kalotyp-handle[data-shape="circle"]::before {
+    --in: calc(-1 * var(--kalotyp-bracket-reach, 0px));
     content: "";
     position: absolute;
-    width: 44px;
-    height: 44px;
+    inset: -20px;
   }
   .kalotyp-handle[data-direction^="t"][data-shape="circle"]::before {
-    bottom: 0;
+    bottom: var(--in);
   }
   .kalotyp-handle[data-direction^="b"][data-shape="circle"]::before {
-    top: 0;
+    top: var(--in);
   }
   .kalotyp-handle[data-direction$="l"][data-shape="circle"]::before {
-    right: 0;
+    right: var(--in);
   }
   .kalotyp-handle[data-direction$="r"][data-shape="circle"]::before {
-    left: 0;
+    left: var(--in);
   }
   .kalotyp-handle[data-shape="edge"][data-direction="t"]::before,
   .kalotyp-handle[data-shape="edge"][data-direction="b"]::before {

@@ -38,6 +38,12 @@ describe('sourceToFile', () => {
     expect(result.name).toBe('photo-1761839257469.png');
   });
 
+  it('recognises an SVG behind a long list of entities', async () => {
+    const entities = '<!ENTITY ns_svg "http://www.w3.org/2000/svg">'.repeat(20);
+    const result = await sourceToFile(new Blob([`<!DOCTYPE svg [${entities}]><svg></svg>`]));
+    expect(result.type).toBe('image/svg+xml');
+  });
+
   it.each([
     ['image/jpeg', [0xff, 0xd8, 0xff, 0xe0]],
     ['image/gif', [...'GIF89a'].map((c) => c.charCodeAt(0))],

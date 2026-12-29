@@ -27,7 +27,8 @@ async function fetchUrlAsFile(src: string): Promise<File> {
 /** Some storage serves pictures without a type, or with a wrong one; their first bytes tell. */
 async function imageTypeOf(blob: Blob): Promise<string> {
   if (blob.type.startsWith('image/')) return blob.type;
-  const head = String.fromCharCode(...new Uint8Array(await blob.slice(0, 512).arrayBuffer()));
+  // An SVG can start with a long list of entities.
+  const head = String.fromCharCode(...new Uint8Array(await blob.slice(0, 4096).arrayBuffer()));
   if (head.startsWith('\xff\xd8\xff')) return 'image/jpeg';
   if (head.startsWith('GIF8')) return 'image/gif';
   if (head.startsWith('RIFF') && head.slice(8, 12) === 'WEBP') return 'image/webp';

@@ -349,6 +349,9 @@ export function openDefaultEditor(
   // task rechecks the active tab itself (`switchActive` returns early).
   let pendingTask: Promise<void> | undefined;
   function runExclusive(task: () => Promise<void>): void {
+    // During a save, its end would unlock the picture and the panel too early, and what is
+    // changed then is lost when the editor closes.
+    if (exporting) return;
     const run = (): Promise<void> =>
       task().catch((error: unknown) => {
         const message = error instanceof Error ? error.message : 'Unknown error';

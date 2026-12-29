@@ -622,6 +622,39 @@ describe('openDefaultEditor (Ghost contract)', () => {
     expect(finetuneStore.get().saturation).toBe(40);
   });
 
+  it('applies a filter that is saved straight from the Filter tab', async () => {
+    const base = makeStubDeps();
+    let store: Store<FinetuneState> | undefined;
+    const bakeFinetune = vi.fn(async (_state: FinetuneState, source: SourceImage) => ({
+      ...source,
+      width: 123,
+    }));
+    const encode = vi.fn(base.encodeSourceImage);
+    const deps = makeStubDeps({
+      createFinetunePlugin: (options) => ({
+        ...base.createFinetunePlugin(options),
+        bake: bakeFinetune,
+      }),
+      createFilterPlugin: (options) => ({
+        ...base.createFilterPlugin(options),
+        mount: (_host, _ctx, given) => {
+          store = given;
+          return { destroy: () => {} };
+        },
+      }),
+      encodeSourceImage: encode,
+    });
+    openDefaultEditor({ src: sourceFile, util: 'filter' }, deps);
+    await vi.waitFor(() => expect(store).toBeDefined());
+    store?.set({ saturation: -100 });
+
+    document.querySelector<HTMLButtonElement>('.kalotyp-button-export')?.click();
+
+    await vi.waitFor(() => expect(encode).toHaveBeenCalledOnce());
+    expect(bakeFinetune.mock.calls[0]?.[0]).toMatchObject({ saturation: -100 });
+    expect(encode.mock.calls[0]?.[0].width).toBe(123);
+  });
+
   it('the Sticker tab edits the annotate store and commits through its own bake', async () => {
     const captured: { stickerStore?: Store<AnnotateState>; annotateStore?: Store<AnnotateState> } =
       {};

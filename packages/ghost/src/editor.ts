@@ -431,8 +431,7 @@ export function openDefaultEditor(
 
   function activeHasCommittableState(): boolean {
     if (!session.active) return false;
-    const activeId = session.active.id;
-    const commitId: UtilityId = activeId === 'filter' ? 'finetune' : activeId;
+    const commitId = commitIdOf(session.active.id);
     const slot = session.slots.get(commitId);
     if (!slot) return false;
     return !pluginStateIsNoOp(commitId, slot.store.get());
@@ -588,7 +587,7 @@ export function openDefaultEditor(
       let redacted = session.committedChain.some((entry) => entry.id === 'redact');
       const active = session.active;
       if (active) {
-        const slot = session.slots.get(active.id);
+        const slot = session.slots.get(commitIdOf(active.id));
         if (slot) {
           const state = slot.store.get();
           if (!pluginStateIsNoOp(active.id, state)) {
@@ -864,6 +863,14 @@ function pluginStateIsNoOp(id: UtilityId, state: object): boolean {
   }
 }
 
+/**
+ * The tool whose bake applies the edits made in tab `id`. Filter is a UI tab that
+ * shares the finetune store; its own slot has an identity bake.
+ */
+function commitIdOf(id: UtilityId): UtilityId {
+  return id === 'filter' ? 'finetune' : id;
+}
+
 async function commitActiveIntoChain(
   session: SessionState,
   editorBus: EventBus<EditorEvents>,
@@ -872,11 +879,7 @@ async function commitActiveIntoChain(
 ): Promise<void> {
   if (!session.active) return;
   if (!session.workingImage) return;
-  // Filter is a UI tab that shares the finetune store; its own slot has
-  // an identity bake. Remap the commit through the finetune slot so the
-  // state that actually changes the image is what gets recorded.
-  const activeId = session.active.id;
-  const commitId: UtilityId = activeId === 'filter' ? 'finetune' : activeId;
+  const commitId = commitIdOf(session.active.id);
   const slot = session.slots.get(commitId);
   if (!slot) return;
   const state = slot.store.get();

@@ -18,7 +18,12 @@ export default defineConfig({
   },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
-    { name: 'firefox', use: { ...devices['Desktop Firefox'] } },
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+      // Playwright can't emulate a phone in Firefox.
+      testIgnore: /(mobile|zoom)\.spec\.ts$/,
+    },
     { name: 'webkit', use: { ...devices['Desktop Safari'] } },
     // Re-runs the axe spec under an iPhone 13 profile (390×844) to
     // catch narrow-viewport-specific violations (mobile-only styles,
@@ -36,7 +41,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // Serves packages/ghost/dist so Ghost can fetch /kalotyp.js + .css.
+      // Serves packages/ghost/dist to the axe host page below.
       command:
         'pnpm --filter @magicpages/kalotyp-ghost-test exec http-server ../../packages/ghost/dist -p 5174 --cors -s',
       url: kalotypAssetsUrl,

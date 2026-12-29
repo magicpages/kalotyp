@@ -1,8 +1,5 @@
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { devices, expect, type Page, test } from '@playwright/test';
-
-const HERE = dirname(fileURLToPath(import.meta.url));
+import { devices, expect, type Page } from '@playwright/test';
+import { credentialsMissing, openFeatureImageInEditor, test } from './ghost-admin';
 
 /**
  * Viewport-zoom E2E. Touch-emulated iPhone 13 against real Ghost.
@@ -11,16 +8,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
  * zoom math lives in packages/core and packages/ui tests.
  */
 
-const FIXTURE = resolve(HERE, 'fixtures/feature.png');
-
-const adminEmail = process.env.GHOST_ADMIN_EMAIL ?? '';
-const adminPassword = process.env.GHOST_ADMIN_PASSWORD ?? '';
-const kalotypJs = process.env.KALOTYP_JS_URL ?? 'http://localhost:5174/kalotyp.js';
-const kalotypCss = process.env.KALOTYP_CSS_URL ?? 'http://localhost:5174/kalotyp.css';
-
-const credentialsMissing = !adminEmail || !adminPassword;
-
-test.use({ ...devices['iPhone 13'] });
+// The project picks the browser, not the iPhone profile (WebKit).
+const { defaultBrowserType: _, ...iPhone13 } = devices['iPhone 13'];
+test.use(iPhone13);
 
 test.describe('Ghost integration — viewport zoom (touch + portrait)', () => {
   test.skip(
@@ -28,25 +18,10 @@ test.describe('Ghost integration — viewport zoom (touch + portrait)', () => {
     'Set GHOST_ADMIN_EMAIL and GHOST_ADMIN_PASSWORD against a running Ghost (see README.md).',
   );
 
-  test.beforeEach(async ({ page }) => {
-    await signIn(page, adminEmail, adminPassword);
-    await configureIntegration(page, kalotypJs, kalotypCss);
-  });
-
   test('Pinch zoom + pan + crop: edit lands on the right region after a multi-touch gesture', async ({
     page,
   }) => {
-    await page.goto('/ghost/#/posts');
-    await page.getByRole('link', { name: /new post/i }).click();
-    await Promise.all([
-      page.waitForResponse(
-        (response) => response.url().includes('/ghost/api/admin/images/upload') && response.ok(),
-      ),
-      page.getByLabel(/feature image/i).setInputFiles(FIXTURE),
-    ]);
-
-    await page.getByRole('button', { name: /edit/i }).tap();
-    await expect(page.locator('.pintura-editor')).toBeVisible();
+    await openFeatureImageInEditor(page);
     await expect(page.locator('.kalotyp-handle[data-direction="br"]')).toBeVisible();
 
     const stageBox = await page.locator('.kalotyp-stage').boundingBox();
@@ -109,18 +84,7 @@ test.describe('Ghost integration — viewport zoom (touch + portrait)', () => {
     const context = await browser.newContext({ ...devices['Desktop Chrome'] });
     const page = await context.newPage();
     try {
-      await signIn(page, adminEmail, adminPassword);
-      await configureIntegration(page, kalotypJs, kalotypCss);
-      await page.goto('/ghost/#/posts');
-      await page.getByRole('link', { name: /new post/i }).click();
-      await Promise.all([
-        page.waitForResponse(
-          (response) => response.url().includes('/ghost/api/admin/images/upload') && response.ok(),
-        ),
-        page.getByLabel(/feature image/i).setInputFiles(FIXTURE),
-      ]);
-      await page.getByRole('button', { name: /edit/i }).click();
-      await expect(page.locator('.pintura-editor')).toBeVisible();
+      await openFeatureImageInEditor(page);
 
       // Smoke test: page doesn't error and the editor remains
       // responsive after a wheel event over the stage. The visible
@@ -288,29 +252,4 @@ async function touchDragWithin(
     },
     { host: hostSelector, from: drag.from, delta: drag.delta },
   );
-}
-
-async function signIn(page: Page, email: string, password: string): Promise<void> {
-  await page.goto('/ghost/#/signin');
-  if (
-    await page
-      .getByLabel('Email')
-      .isVisible({ timeout: 2000 })
-      .catch(() => false)
-  ) {
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill(password);
-    await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL(/\/ghost\/#\/(dashboard|posts)/, { timeout: 30_000 });
-  }
-}
-
-async function configureIntegration(page: Page, jsUrl: string, cssUrl: string): Promise<void> {
-  await page.goto('/ghost/#/settings/integrations/pintura');
-  const toggle = page.getByRole('switch').first();
-  if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
-  await page.getByLabel(/javascript url/i).fill(jsUrl);
-  await page.getByLabel(/css url/i).fill(cssUrl);
-  await page.getByRole('button', { name: /save/i }).click();
-  await expect(page.getByText(/saved/i)).toBeVisible();
 }

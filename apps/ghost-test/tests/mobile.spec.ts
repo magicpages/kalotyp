@@ -1,8 +1,5 @@
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { devices, expect, type Page, test } from '@playwright/test';
-
-const HERE = dirname(fileURLToPath(import.meta.url));
+import { devices, expect, type Page } from '@playwright/test';
+import { credentialsMissing, openFeatureImageInEditor, test } from './ghost-admin';
 
 /**
  * Mobile E2E. Runs against a real Ghost admin under an iPhone 13
@@ -13,19 +10,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
  * verification.
  */
 
-const FIXTURE = resolve(HERE, 'fixtures/feature.png');
-
-const adminEmail = process.env.GHOST_ADMIN_EMAIL ?? '';
-const adminPassword = process.env.GHOST_ADMIN_PASSWORD ?? '';
-const kalotypJs = process.env.KALOTYP_JS_URL ?? 'http://localhost:5174/kalotyp.js';
-const kalotypCss = process.env.KALOTYP_CSS_URL ?? 'http://localhost:5174/kalotyp.css';
-
-const credentialsMissing = !adminEmail || !adminPassword;
-
-// `test.use(devices[…])` must live at the file level (not in describe)
-// because the iPhone profile sets `defaultBrowserType: 'webkit'` and
-// per-describe worker forks aren't allowed.
-test.use({ ...devices['iPhone 13'] });
+// The project picks the browser, not the iPhone profile (WebKit).
+const { defaultBrowserType: _, ...iPhone13 } = devices['iPhone 13'];
+test.use(iPhone13);
 
 test.describe('Ghost integration — mobile (touch + portrait)', () => {
   test.skip(
@@ -33,29 +20,10 @@ test.describe('Ghost integration — mobile (touch + portrait)', () => {
     'Set GHOST_ADMIN_EMAIL and GHOST_ADMIN_PASSWORD against a running Ghost (see README.md).',
   );
 
-  test.beforeEach(async ({ page }) => {
-    await signIn(page, adminEmail, adminPassword);
-    await configureIntegration(page, kalotypJs, kalotypCss);
-  });
-
-  test('Editor opens at phone viewport, all seven utility tabs reachable, touch-driven crop saves', async ({
+  test('Editor opens at phone viewport, all ten utility tabs reachable, touch-driven crop saves', async ({
     page,
   }) => {
-    await page.goto('/ghost/#/posts');
-    await page.getByRole('link', { name: /new post/i }).click();
-
-    const [originalUpload] = await Promise.all([
-      page.waitForResponse(
-        (response) => response.url().includes('/ghost/api/admin/images/upload') && response.ok(),
-      ),
-      page.getByLabel(/feature image/i).setInputFiles(FIXTURE),
-    ]);
-    expect(originalUpload.status()).toBe(201);
-
-    // `tap()` exercises the touch pipeline; the desktop spec uses
-    // `click()` for the mouse pipeline.
-    await page.getByRole('button', { name: /edit/i }).tap();
-    await expect(page.locator('.pintura-editor')).toBeVisible();
+    await openFeatureImageInEditor(page);
 
     // No horizontal page scroll: scrollWidth must equal clientWidth.
     const scrollOk = await page.evaluate(() => {
@@ -67,11 +35,23 @@ test.describe('Ghost integration — mobile (touch + portrait)', () => {
     // The nav scrolls horizontally on narrow viewports; all buttons
     // are in the DOM regardless of visibility.
     const tabs = page.locator('.kalotyp-util-nav-button');
-    await expect(tabs).toHaveCount(7);
+    await expect(tabs).toHaveCount(10);
 
     // `scrollIntoViewIfNeeded` before tap mirrors the runtime behaviour:
     // a user scrolls the strip to reach an off-screen tab.
-    for (const id of ['rotate', 'flip', 'filter', 'finetune', 'annotate', 'resize', 'crop']) {
+    // Crop comes last because the drag below needs its handles.
+    for (const id of [
+      'rotate',
+      'flip',
+      'filter',
+      'finetune',
+      'annotate',
+      'sticker',
+      'redact',
+      'resize',
+      'frame',
+      'crop',
+    ]) {
       const tab = page.locator(`.kalotyp-util-nav-button[data-utility-id="${id}"]`);
       await tab.scrollIntoViewIfNeeded();
       await tab.tap();
@@ -111,14 +91,7 @@ test.describe('Ghost integration — mobile (touch + portrait)', () => {
     // Regression catcher for the `(pointer: coarse)` rules in
     // mobile.css — a refactor dropping the ::before extension or a
     // CSS-import ordering bug would silently break this.
-    await page.goto('/ghost/#/posts');
-    await page.getByRole('link', { name: /new post/i }).click();
-    await page.getByLabel(/feature image/i).setInputFiles(FIXTURE);
-    await page.waitForResponse(
-      (response) => response.url().includes('/ghost/api/admin/images/upload') && response.ok(),
-    );
-    await page.getByRole('button', { name: /edit/i }).tap();
-    await expect(page.locator('.pintura-editor')).toBeVisible();
+    await openFeatureImageInEditor(page);
 
     await expect(page.locator('.kalotyp-handle[data-direction="br"]')).toBeVisible();
 
@@ -144,6 +117,10 @@ test.describe('Ghost integration — mobile (touch + portrait)', () => {
     const closeArea = await hitArea('.kalotyp-button-close');
     expect(closeArea.width, 'close button hit width').toBeGreaterThanOrEqual(44);
     expect(closeArea.height, 'close button hit height').toBeGreaterThanOrEqual(44);
+
+    const undoArea = await hitArea('.kalotyp-history-undo');
+    expect(undoArea.width, 'undo button hit width').toBeGreaterThanOrEqual(44);
+    expect(undoArea.height, 'undo button hit height').toBeGreaterThanOrEqual(44);
 
     const cornerArea = await hitArea('.kalotyp-handle[data-direction="br"]');
     expect(cornerArea.width, 'corner manipulator hit width').toBeGreaterThanOrEqual(44);
@@ -202,29 +179,4 @@ async function touchDragWithin(
     },
     { host: hostSelector, from: drag.from, delta: drag.delta },
   );
-}
-
-async function signIn(page: Page, email: string, password: string): Promise<void> {
-  await page.goto('/ghost/#/signin');
-  if (
-    await page
-      .getByLabel('Email')
-      .isVisible({ timeout: 2000 })
-      .catch(() => false)
-  ) {
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill(password);
-    await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL(/\/ghost\/#\/(dashboard|posts)/, { timeout: 30_000 });
-  }
-}
-
-async function configureIntegration(page: Page, jsUrl: string, cssUrl: string): Promise<void> {
-  await page.goto('/ghost/#/settings/integrations/pintura');
-  const toggle = page.getByRole('switch').first();
-  if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
-  await page.getByLabel(/javascript url/i).fill(jsUrl);
-  await page.getByLabel(/css url/i).fill(cssUrl);
-  await page.getByRole('button', { name: /save/i }).click();
-  await expect(page.getByText(/saved/i)).toBeVisible();
 }

@@ -1,8 +1,5 @@
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { expect, type Page, test } from '@playwright/test';
-
-const HERE = dirname(fileURLToPath(import.meta.url));
+import { expect } from '@playwright/test';
+import { credentialsMissing, imageSize, openFeatureImageInEditor, test } from './ghost-admin';
 
 /**
  * Transform-chain E2E. Drives Ghost through all four geometric
@@ -11,42 +8,16 @@ const HERE = dirname(fileURLToPath(import.meta.url));
  * on Ghost admin credentials.
  */
 
-const FIXTURE = resolve(HERE, 'fixtures/feature.png');
-
-const adminEmail = process.env.GHOST_ADMIN_EMAIL ?? '';
-const adminPassword = process.env.GHOST_ADMIN_PASSWORD ?? '';
-const kalotypJs = process.env.KALOTYP_JS_URL ?? 'http://localhost:5174/kalotyp.js';
-const kalotypCss = process.env.KALOTYP_CSS_URL ?? 'http://localhost:5174/kalotyp.css';
-
-const credentialsMissing = !adminEmail || !adminPassword;
-
 test.describe('Ghost integration — transform chain', () => {
   test.skip(
     credentialsMissing,
     'Set GHOST_ADMIN_EMAIL and GHOST_ADMIN_PASSWORD against a running Ghost (see README.md).',
   );
 
-  test.beforeEach(async ({ page }) => {
-    await signIn(page, adminEmail, adminPassword);
-    await configureIntegration(page, kalotypJs, kalotypCss);
-  });
-
   test('crop → rotate 90° CW → flip horizontal → resize 50% round-trips through Ghost', async ({
     page,
   }) => {
-    await page.goto('/ghost/#/posts');
-    await page.getByRole('link', { name: /new post/i }).click();
-
-    const [originalUpload] = await Promise.all([
-      page.waitForResponse(
-        (response) => response.url().includes('/ghost/api/admin/images/upload') && response.ok(),
-      ),
-      page.getByLabel(/feature image/i).setInputFiles(FIXTURE),
-    ]);
-    expect(originalUpload.status()).toBe(201);
-
-    await page.getByRole('button', { name: /edit/i }).click();
-    await expect(page.locator('.pintura-editor')).toBeVisible();
+    await openFeatureImageInEditor(page);
 
     await page.locator('.kalotyp-util-nav-button[data-utility-id="rotate"]').click();
     await page.getByRole('button', { name: /rotate 90° clockwise/i }).click();
@@ -88,46 +59,9 @@ test.describe('Ghost integration — transform chain', () => {
     const uploadedUrl = responseJson.images[0]?.url;
     expect(uploadedUrl).toBeTruthy();
 
-    // Decode in the browser to avoid pulling an image decoder into
-    // the test runner.
-    const dims = await page.evaluate(
-      (url) =>
-        new Promise<{ width: number; height: number }>((resolve, reject) => {
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => resolve({ width: img.naturalWidth, height: img.naturalHeight });
-          img.onerror = () => reject(new Error(`Failed to fetch ${url}`));
-          img.src = url;
-        }),
-      uploadedUrl,
-    );
+    const dims = await imageSize(page, uploadedUrl ?? '');
 
     expect(dims.width).toBe(expectedW);
     expect(dims.height).toBe(expectedH);
   });
 });
-
-async function signIn(page: Page, email: string, password: string): Promise<void> {
-  await page.goto('/ghost/#/signin');
-  if (
-    await page
-      .getByLabel('Email')
-      .isVisible({ timeout: 2000 })
-      .catch(() => false)
-  ) {
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password').fill(password);
-    await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL(/\/ghost\/#\/(dashboard|posts)/, { timeout: 30_000 });
-  }
-}
-
-async function configureIntegration(page: Page, jsUrl: string, cssUrl: string): Promise<void> {
-  await page.goto('/ghost/#/settings/integrations/pintura');
-  const toggle = page.getByRole('switch').first();
-  if ((await toggle.getAttribute('aria-checked')) !== 'true') await toggle.click();
-  await page.getByLabel(/javascript url/i).fill(jsUrl);
-  await page.getByLabel(/css url/i).fill(cssUrl);
-  await page.getByRole('button', { name: /save/i }).click();
-  await expect(page.getByText(/saved/i)).toBeVisible();
-}

@@ -21,7 +21,7 @@ export function buildPresetRow(
     const [, label] = preset;
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'kalotyp-preset-button';
+    button.className = 'kalotyp-chip kalotyp-preset-button';
     button.textContent = label;
     button.setAttribute('role', 'radio');
     button.setAttribute('aria-checked', index === activeIndex ? 'true' : 'false');

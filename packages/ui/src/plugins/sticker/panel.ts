@@ -6,6 +6,7 @@
  * plain button, so the whole tab is keyboard-usable.
  */
 
+import { buildNumbersToggle } from '../../dom/numbers-toggle.js';
 import { icon } from '../../icons.js';
 import { EU_LABEL_VARIANTS, type EuLabelVariant, type LibrarySticker } from './assets.js';
 import { ACCEPTED_STICKER_TYPES } from './upload.js';
@@ -56,20 +57,20 @@ export function buildStickerPanel(options: StickerPanelOptions): StickerPanel {
   let variant = options.initialVariant;
 
   const container = document.createElement('div');
-  container.className = 'kalotyp-sticker-panel';
+  container.className = 'kalotyp-panel kalotyp-sticker-panel';
 
   const header = document.createElement('div');
   header.className = 'kalotyp-sticker-header';
 
   const setGroup = document.createElement('div');
-  setGroup.className = 'kalotyp-annotate-toolbar kalotyp-sticker-sets';
+  setGroup.className = 'kalotyp-sticker-sets';
   setGroup.setAttribute('role', 'group');
   setGroup.setAttribute('aria-label', 'Sticker set');
   const setButtons = new Map<StickerSet, HTMLButtonElement>();
   for (const set of SETS) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'kalotyp-sticker-set';
+    button.className = 'kalotyp-chip kalotyp-sticker-set';
     button.dataset.set = set.id;
     button.textContent = set.label;
     button.addEventListener('click', () => {
@@ -88,8 +89,7 @@ export function buildStickerPanel(options: StickerPanelOptions): StickerPanel {
   const variantText = document.createElement('span');
   variantText.textContent = 'Style';
   const variantSelect = document.createElement('select');
-  // Same control styling as annotate's font picker.
-  variantSelect.className = 'kalotyp-annotate-font kalotyp-sticker-variant-select';
+  variantSelect.className = 'kalotyp-input kalotyp-select kalotyp-sticker-variant-select';
   for (const option of EU_LABEL_VARIANTS) {
     const el = document.createElement('option');
     el.value = option.id;
@@ -141,8 +141,9 @@ export function buildStickerPanel(options: StickerPanelOptions): StickerPanel {
   selectionRow.className = 'kalotyp-sticker-selection';
   const deleteButton = document.createElement('button');
   deleteButton.type = 'button';
-  deleteButton.className = 'kalotyp-annotate-delete';
-  deleteButton.innerHTML = `${icon('delete')}<span>Delete</span>`;
+  deleteButton.className = 'kalotyp-chip kalotyp-sticker-delete';
+  deleteButton.innerHTML = icon('delete');
+  deleteButton.title = 'Delete (Del)';
   deleteButton.setAttribute('aria-label', 'Delete selected sticker');
   deleteButton.disabled = true;
   deleteButton.addEventListener('click', () => {
@@ -151,7 +152,8 @@ export function buildStickerPanel(options: StickerPanelOptions): StickerPanel {
     // tiles so it isn't left on a disabled control.
     if (deleteButton.disabled) strip.querySelector('button')?.focus();
   });
-  selectionRow.append(options.coordInputs, deleteButton);
+  const numbers = buildNumbersToggle(options.coordInputs, 'Exact size');
+  selectionRow.append(deleteButton, numbers.container);
 
   const notice = document.createElement('p');
   notice.className = 'kalotyp-sticker-notice';

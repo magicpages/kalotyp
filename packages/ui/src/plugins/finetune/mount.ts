@@ -1,9 +1,4 @@
 import {
-  FINETUNE_ADJUSTMENTS,
-  FINETUNE_MAX,
-  FINETUNE_MIN,
-  FINETUNE_STEP,
-  type FinetuneKey,
   type FinetuneState,
   resetAllFinetune,
   resetFinetune,
@@ -13,6 +8,7 @@ import {
   type ViewportController,
 } from '@magicpages/kalotyp-core';
 import { buildPreviewCanvas, previewViewportFor } from '../../canvas/preview-canvas.js';
+import { buildFinetunePanel } from './panel.js';
 import { buildFinetunePreviewPipeline } from './preview.js';
 
 export interface MountFinetuneOptions {
@@ -91,17 +87,7 @@ export function mountFinetuneUtility(options: MountFinetuneOptions): MountFinetu
     pipeline.paint(store.get());
   }
 
-  function syncPanel(state: FinetuneState): void {
-    for (const adj of FINETUNE_ADJUSTMENTS) {
-      const row = panel.rows.get(adj.key);
-      if (!row) continue;
-      const value = state[adj.key];
-      if (row.slider.valueAsNumber !== value) row.slider.valueAsNumber = value;
-      if (Number.parseFloat(row.input.value || '0') !== value) row.input.value = String(value);
-    }
-  }
-
-  syncPanel(store.get());
+  panel.sync(store.get());
   repaint();
 
   const resizeObserver = new ResizeObserver(() => repaint());
@@ -119,7 +105,7 @@ export function mountFinetuneUtility(options: MountFinetuneOptions): MountFinetu
 
   let rafScheduled = false;
   const unsubscribe = store.subscribe((next) => {
-    syncPanel(next);
+    panel.sync(next);
     if (rafScheduled) return;
     rafScheduled = true;
     requestAnimationFrame(() => {
@@ -138,105 +124,6 @@ export function mountFinetuneUtility(options: MountFinetuneOptions): MountFinetu
       panel.container.remove();
     },
   };
-}
-
-interface FinetunePanelOptions {
-  onSliderInput(key: FinetuneKey, value: number): void;
-  onSliderCommit(): void;
-  onNumberCommit(key: FinetuneKey, value: number): void;
-  onRowReset(key: FinetuneKey): void;
-  onResetAll(): void;
-}
-
-interface FinetuneRowEls {
-  readonly row: HTMLDivElement;
-  readonly slider: HTMLInputElement;
-  readonly input: HTMLInputElement;
-  readonly resetButton: HTMLButtonElement;
-}
-
-interface FinetunePanel {
-  container: HTMLDivElement;
-  rows: ReadonlyMap<FinetuneKey, FinetuneRowEls>;
-  resetAllButton: HTMLButtonElement;
-}
-
-function buildFinetunePanel(options: FinetunePanelOptions): FinetunePanel {
-  const container = document.createElement('div');
-  container.className = 'kalotyp-finetune-panel';
-  container.setAttribute('role', 'group');
-  container.setAttribute('aria-label', 'Finetune adjustments');
-
-  const rows = new Map<FinetuneKey, FinetuneRowEls>();
-  for (const adj of FINETUNE_ADJUSTMENTS) {
-    const row = buildAdjustmentRow(adj.key, adj.label, options);
-    rows.set(adj.key, row);
-    container.appendChild(row.row);
-  }
-
-  const resetAllButton = document.createElement('button');
-  resetAllButton.type = 'button';
-  resetAllButton.className = 'kalotyp-finetune-reset-all';
-  resetAllButton.textContent = 'Reset all';
-  resetAllButton.title = 'Reset every adjustment to 0';
-  resetAllButton.addEventListener('click', options.onResetAll);
-  container.appendChild(resetAllButton);
-
-  return { container, rows, resetAllButton };
-}
-
-function buildAdjustmentRow(
-  key: FinetuneKey,
-  label: string,
-  options: FinetunePanelOptions,
-): FinetuneRowEls {
-  const row = document.createElement('div');
-  row.className = 'kalotyp-finetune-row';
-  row.dataset.adjustment = key;
-
-  const labelEl = document.createElement('label');
-  labelEl.className = 'kalotyp-finetune-label';
-  labelEl.textContent = label;
-
-  const slider = document.createElement('input');
-  slider.type = 'range';
-  slider.className = 'kalotyp-finetune-slider';
-  slider.min = String(FINETUNE_MIN);
-  slider.max = String(FINETUNE_MAX);
-  slider.step = String(FINETUNE_STEP);
-  slider.value = '0';
-  slider.setAttribute('aria-label', `${label} adjustment`);
-  slider.addEventListener('input', () => options.onSliderInput(key, slider.valueAsNumber));
-  slider.addEventListener('change', () => options.onSliderCommit());
-
-  const input = document.createElement('input');
-  input.type = 'number';
-  input.className = 'kalotyp-finetune-input';
-  input.min = String(FINETUNE_MIN);
-  input.max = String(FINETUNE_MAX);
-  input.step = String(FINETUNE_STEP);
-  input.value = '0';
-  input.inputMode = 'numeric';
-  input.setAttribute('aria-label', `${label} value`);
-  input.addEventListener('change', () => {
-    const v = input.valueAsNumber;
-    if (Number.isFinite(v)) options.onNumberCommit(key, v);
-  });
-
-  const resetButton = document.createElement('button');
-  resetButton.type = 'button';
-  resetButton.className = 'kalotyp-finetune-row-reset';
-  resetButton.setAttribute('aria-label', `Reset ${label}`);
-  resetButton.title = `Reset ${label}`;
-  resetButton.textContent = '↺';
-  resetButton.addEventListener('click', () => options.onRowReset(key));
-
-  row.appendChild(labelEl);
-  row.appendChild(slider);
-  row.appendChild(input);
-  row.appendChild(resetButton);
-
-  return { row, slider, input, resetButton };
 }
 
 function noop(): void {}

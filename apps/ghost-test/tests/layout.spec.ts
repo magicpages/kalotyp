@@ -1,0 +1,129 @@
+import { expect, type Page, test } from '@playwright/test';
+
+/**
+ * The picture is what people edit, so it gets the space: it keeps its size when
+ * you switch tools, and the controls stay in one row. Runs on the axe-host page
+ * (no Ghost needed).
+ */
+
+test.use({ baseURL: 'http://localhost:5175' });
+
+const TOOLS = [
+  'crop',
+  'rotate',
+  'flip',
+  'filter',
+  'finetune',
+  'annotate',
+  'sticker',
+  'redact',
+  'resize',
+  'frame',
+] as const;
+
+const tool = (page: Page, id: string) =>
+  page.locator(`.kalotyp-util-nav-button[data-utility-id="${id}"]`);
+
+async function openEditor(page: Page, size: { width: number; height: number }): Promise<void> {
+  await page.setViewportSize(size);
+  await page.goto('/');
+  await page.waitForFunction(() => 'openEditor' in window);
+  await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 800;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('no 2d context');
+    ctx.fillStyle = '#3b82f6';
+    ctx.fillRect(0, 0, 1200, 800);
+    (window as unknown as { openEditor: (o: object) => void }).openEditor({
+      src: canvas.toDataURL('image/png'),
+    });
+  });
+  await expect(tool(page, 'crop')).toBeEnabled();
+}
+
+for (const { name, size, share } of [
+  { name: 'desktop', size: { width: 1280, height: 800 }, share: 0.84 },
+  { name: 'narrow window', size: { width: 900, height: 700 }, share: 0.82 },
+  { name: 'phone', size: { width: 390, height: 844 }, share: 0.78 },
+  { name: 'phone held sideways', size: { width: 844, height: 390 }, share: 0.74 },
+]) {
+  test(`${name}: every tool leaves the picture its space`, async ({ page }) => {
+    await openEditor(page, size);
+    for (const id of TOOLS) {
+      await tool(page, id).click();
+      await expect(tool(page, id)).toHaveAttribute('aria-selected', 'true');
+      const layout = await page.evaluate(() => {
+        const stage = document.querySelector('.kalotyp-stage')?.getBoundingClientRect();
+        const row = document.querySelector('.kalotyp-util-main');
+        return {
+          width: stage?.width,
+          share: (stage?.height ?? 0) / window.innerHeight,
+          rowCutOff: (row?.scrollHeight ?? 0) - (row?.clientHeight ?? 0),
+          pageScrolls: document.documentElement.scrollWidth > window.innerWidth,
+        };
+      });
+      expect(layout.width, id).toBe(size.width);
+      expect(layout.share, id).toBeGreaterThan(share);
+      expect(layout.rowCutOff, id).toBe(0);
+      expect(layout.pageScrolls, id).toBe(false);
+    }
+  });
+}
+
+test('crop leaves the part you keep undimmed', async ({ page }) => {
+  await openEditor(page, { width: 1280, height: 800 });
+  const alphaInside = await page
+    .locator('.kalotyp-stage-overlay')
+    .evaluate((canvas: HTMLCanvasElement) => {
+      // Off the thirds grid.
+      const x = Math.round(canvas.width * 0.45);
+      const y = Math.round(canvas.height * 0.45);
+      return canvas.getContext('2d')?.getImageData(x, y, 1, 1).data[3];
+    });
+  expect(alphaInside).toBe(0);
+});
+
+test('phone: options replace the tools, and Back returns to them', async ({ page }) => {
+  await openEditor(page, { width: 390, height: 844 });
+  await tool(page, 'annotate').click();
+  const box = page.locator('.kalotyp-annotate-tool[data-tool="rect"]');
+  await box.click();
+  await expect(box).toBeHidden();
+  await expect(page.locator('.kalotyp-annotate-swatches')).toBeVisible();
+  await page.getByRole('button', { name: 'Back to the tools' }).click();
+  await expect(box).toBeVisible();
+  await expect(page.locator('.kalotyp-annotate-swatches')).toBeHidden();
+});
+
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]) {
+  test(`save settings fit on a ${size.width}×${size.height} screen`, async ({ page }) => {
+    await openEditor(page, size);
+    await page.locator('.kalotyp-button-output-settings').click();
+    const surface = page.locator('.kalotyp-output-popover .kalotyp-nested-surface');
+    await expect(surface).toBeInViewport({ ratio: 1 });
+    await page.getByLabel('Last filter').click();
+    await expect(page.getByLabel('Last filter')).not.toBeChecked();
+  });
+}
+
+test('Escape deselects on a page that stops the key, like Ghost does', async ({ page }) => {
+  await openEditor(page, { width: 1280, height: 800 });
+  await page.evaluate(() => {
+    window.addEventListener('keydown', (e) => e.key === 'Escape' && e.stopPropagation(), true);
+  });
+  await tool(page, 'redact').click();
+  await page.locator('.kalotyp-redact-insert').click();
+  await tool(page, 'redact').focus();
+  await expect(page.locator('.kalotyp-redact-delete')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.kalotyp-redact-delete')).toBeHidden();
+  // With nothing left to close, the editor stays open.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pintura-editor')).toBeVisible();
+});

@@ -31,6 +31,7 @@ import {
   type TextShape,
   type Viewport,
 } from '@magicpages/kalotyp-core';
+import { onEscape } from '../../dom/escape.js';
 
 export interface TextEditorOptions {
   readonly host: HTMLDivElement;
@@ -94,14 +95,6 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
       event.preventDefault();
       event.stopPropagation();
       options.onCommit();
-      return;
-    }
-    if (event.key === 'Escape') {
-      // Stop propagation so the editor-level Esc-to-close handler
-      // doesn't fire while the user is actively editing text.
-      event.preventDefault();
-      event.stopPropagation();
-      options.onCancel();
     }
   };
 
@@ -123,6 +116,11 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
 
   editor.addEventListener('input', onInput);
   editor.addEventListener('keydown', onKeyDown);
+  const stopEscape = onEscape(() => {
+    if (activeShape === null) return false;
+    options.onCancel();
+    return true;
+  });
   document.addEventListener('pointerdown', onPointerDownOutside, true);
 
   /**
@@ -181,6 +179,7 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
     destroy(): void {
       editor.removeEventListener('input', onInput);
       editor.removeEventListener('keydown', onKeyDown);
+      stopEscape();
       document.removeEventListener('pointerdown', onPointerDownOutside, true);
       editor.remove();
     },

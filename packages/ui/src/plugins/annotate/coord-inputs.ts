@@ -136,7 +136,7 @@ const STICKER_FIELDS: ReadonlyArray<FieldSpec> = [
 
 /**
  * Build a single per-selection coordinate-input row. The row reuses
- * the same `kalotyp-annotate-coords-*` class set across shape kinds
+ * the same classes across shape kinds
  * so styling is one rule set; only the field set changes per shape.
  */
 export function buildCoordInputs(options: CoordInputsOptions): CoordInputsHandle {
@@ -156,15 +156,14 @@ export function buildCoordInputs(options: CoordInputsOptions): CoordInputsHandle
     const fields = fieldsFor(kind);
     for (const spec of fields) {
       const wrapper = document.createElement('label');
-      wrapper.className = 'kalotyp-annotate-coords-field';
+      wrapper.className = 'kalotyp-field';
 
       const labelSpan = document.createElement('span');
-      labelSpan.className = 'kalotyp-annotate-coords-label';
       labelSpan.textContent = spec.label;
 
       const input = document.createElement('input');
       input.type = 'number';
-      input.className = 'kalotyp-annotate-coords-input';
+      input.className = 'kalotyp-input kalotyp-annotate-coords-input';
       input.dataset.field = spec.id;
       input.step = '1';
       input.inputMode = 'numeric';

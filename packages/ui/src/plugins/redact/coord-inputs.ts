@@ -43,15 +43,14 @@ export function buildRedactCoordInputs(options: RedactCoordInputsOptions): Redac
 
   for (const spec of FIELDS) {
     const wrapper = document.createElement('label');
-    wrapper.className = 'kalotyp-redact-coords-field';
+    wrapper.className = 'kalotyp-field';
 
     const labelSpan = document.createElement('span');
-    labelSpan.className = 'kalotyp-redact-coords-label';
     labelSpan.textContent = spec.label;
 
     const input = document.createElement('input');
     input.type = 'number';
-    input.className = 'kalotyp-redact-coords-input';
+    input.className = 'kalotyp-input kalotyp-redact-coords-input';
     input.dataset.field = spec.id;
     input.step = '1';
     input.inputMode = 'numeric';

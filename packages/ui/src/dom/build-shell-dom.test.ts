@@ -30,11 +30,10 @@ describe('buildShellDom', () => {
 
   it('emits the layout containers under the kalotyp-root', () => {
     const dom = buildShellDom({ exportLabel: 'Save' });
-    expect(dom.editor.querySelector('.kalotyp-root > .kalotyp-main')).not.toBeNull();
-    expect(dom.editor.querySelector('.kalotyp-root .kalotyp-stage')).not.toBeNull();
+    expect(dom.editor.querySelector('.kalotyp-root > .kalotyp-stage')).not.toBeNull();
     expect(dom.editor.querySelector('.kalotyp-root > .kalotyp-nav-tools')).not.toBeNull();
-    expect(dom.editor.querySelector('.kalotyp-util-main')).not.toBeNull();
-    expect(dom.editor.querySelector('.kalotyp-util-footer')).not.toBeNull();
+    expect(dom.editor.querySelector('.kalotyp-root > .kalotyp-util-main')).not.toBeNull();
+    expect(dom.editor.querySelector('.kalotyp-root > .kalotyp-export-group')).not.toBeNull();
   });
 
   it('labels the dialog with a hidden heading via aria-labelledby', () => {

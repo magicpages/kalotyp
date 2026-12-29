@@ -1,0 +1,245 @@
+/* The controls in the settings row. Every tool uses these, so they look and
+ * behave the same everywhere. */
+
+/* `display` below would otherwise win over the hidden attribute. */
+.pintura-editor [hidden] {
+  display: none !important;
+}
+
+/* ----- Buttons ----- */
+
+.kalotyp-chip {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-width: 36px;
+  height: var(--kalotyp-control-height);
+  padding: 0 11px;
+  border: 1px solid transparent;
+  border-radius: var(--kalotyp-radius);
+  background: transparent;
+  color: rgb(var(--color-foreground));
+  font: inherit;
+  font-size: var(--kalotyp-text-size);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kalotyp-chip:has(> svg:only-child) {
+  padding: 0 8px;
+}
+
+.kalotyp-chip > svg {
+  width: 18px;
+  height: 18px;
+}
+
+.kalotyp-chip:hover:not(:disabled) {
+  background: var(--kalotyp-soft);
+}
+
+.kalotyp-chip:focus-visible {
+  outline: none;
+  box-shadow: var(--kalotyp-focus-shadow);
+}
+
+.kalotyp-chip[aria-pressed="true"],
+.kalotyp-chip[aria-checked="true"] {
+  border-color: rgb(var(--color-foreground));
+  background: var(--kalotyp-soft);
+}
+
+/* ----- Fields ----- */
+
+.kalotyp-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--kalotyp-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.kalotyp-input {
+  box-sizing: border-box;
+  width: 72px;
+  height: 34px;
+  padding: 0 8px;
+  border: 1px solid var(--kalotyp-border);
+  border-radius: var(--kalotyp-radius);
+  background: rgb(var(--color-background));
+  color: rgb(var(--color-foreground));
+  font: inherit;
+  font-size: var(--kalotyp-text-size);
+  font-variant-numeric: tabular-nums;
+}
+
+.kalotyp-input[type="number"] {
+  text-align: right;
+}
+
+.kalotyp-input:focus-visible,
+.kalotyp-color:focus-visible {
+  outline: none;
+  border-color: rgb(var(--color-foreground));
+  box-shadow: var(--kalotyp-focus-shadow);
+}
+
+.kalotyp-select {
+  width: auto;
+  cursor: pointer;
+}
+
+.kalotyp-hex {
+  width: 84px;
+}
+
+.kalotyp-color {
+  width: 34px;
+  height: 34px;
+  padding: 2px;
+  border: 1px solid var(--kalotyp-border);
+  border-radius: var(--kalotyp-radius);
+  background: transparent;
+  cursor: pointer;
+}
+
+/* ----- Sliders ----- */
+
+.kalotyp-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 200px;
+  height: 28px;
+  margin: 0;
+  background: transparent;
+  cursor: ew-resize;
+}
+
+.kalotyp-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--kalotyp-border);
+}
+.kalotyp-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--kalotyp-border);
+}
+
+.kalotyp-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -7px;
+  border: 2px solid rgb(var(--color-foreground));
+  border-radius: 50%;
+  background: rgb(var(--color-background));
+}
+.kalotyp-slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgb(var(--color-foreground));
+  border-radius: 50%;
+  background: rgb(var(--color-background));
+}
+
+.kalotyp-slider:focus-visible {
+  outline: none;
+}
+.kalotyp-slider:focus-visible::-webkit-slider-thumb {
+  box-shadow: var(--kalotyp-focus-shadow);
+}
+.kalotyp-slider:focus-visible::-moz-range-thumb {
+  box-shadow: var(--kalotyp-focus-shadow);
+}
+.kalotyp-slider:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ----- Rows ----- */
+
+.kalotyp-crop-panel,
+.kalotyp-preset-row,
+.kalotyp-rotate-panel,
+.kalotyp-rotate-row,
+.kalotyp-rotate-input-group,
+.kalotyp-flip-panel,
+.kalotyp-resize-panel,
+.kalotyp-resize-row,
+.kalotyp-filter-strip,
+.kalotyp-frame-panel,
+.kalotyp-frame-strip,
+.kalotyp-frame-color-row,
+.kalotyp-redact-toolbar,
+.kalotyp-redact-color-group,
+.kalotyp-panel,
+.kalotyp-panel-tools,
+.kalotyp-panel-options,
+.kalotyp-numbers,
+.kalotyp-numbers-fields,
+.kalotyp-crop-dims,
+.kalotyp-annotate-coords,
+.kalotyp-redact-coords {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Between groups of controls. */
+.kalotyp-crop-panel,
+.kalotyp-rotate-panel,
+.kalotyp-resize-panel,
+.kalotyp-frame-panel,
+.kalotyp-panel-options {
+  gap: 14px;
+}
+
+.kalotyp-rotate-row,
+.kalotyp-resize-row,
+.kalotyp-numbers,
+.kalotyp-numbers-fields > * {
+  gap: 10px;
+}
+
+/* Tools on the left, the options of the active one after them. The box has a
+ * fixed width so the tools stay put while options come and go. */
+.kalotyp-panel {
+  gap: 14px;
+  width: min(100%, var(--kalotyp-panel-width, 1180px));
+  min-width: max-content;
+}
+
+.kalotyp-panel-back,
+.kalotyp-finetune-label {
+  display: none;
+}
+
+.kalotyp-panel-hint {
+  margin: 0;
+  color: var(--kalotyp-muted);
+  font-size: var(--kalotyp-text-size);
+}
+
+/* No tool picked and nothing selected: there's nothing to set yet. */
+.kalotyp-annotate-panel:not([data-editing]) .kalotyp-panel-options,
+.kalotyp-panel[data-editing] .kalotyp-panel-hint {
+  display: none;
+}
+
+/* Nothing selected: nothing to position. */
+.kalotyp-numbers:has(> .kalotyp-numbers-fields > [hidden]) {
+  display: none;
+}
+
+.kalotyp-numbers-button[aria-expanded="true"] {
+  background: var(--kalotyp-soft);
+}

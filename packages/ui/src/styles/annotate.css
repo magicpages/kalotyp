@@ -184,199 +184,54 @@
   background-color: rgba(99, 102, 241, 0.35);
 }
 
-/* ----- Bottom panel ----- */
-/*
- * Reserve a stable height for the annotate panel area, sized to its tallest
- * layout (toolbar + style row + text controls + coordinate inputs). The panel
- * shows/hides contextual rows — the text controls when the text tool is active
- * or a text shape is selected, and the X/Y inputs when any shape is selected.
- * Because `.kalotyp-util-main` is `flex: 0 0 auto`, those rows would otherwise
- * grow the panel and shrink the sibling stage, visibly rescaling the
- * letterboxed image (the "jump" when entering text edit). A fixed reserve keeps
- * the stage size constant across all annotate states. Mobile keeps its own
- * `min-height … !important`, so this only applies on desktop.
- */
-.kalotyp-util-main:has(.kalotyp-annotate-panel) {
-  min-height: 244px;
-  align-items: flex-start;
-}
+/* ----- Panel ----- */
 
-.kalotyp-annotate-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: center;
-  width: 100%;
-}
-
-.kalotyp-annotate-toolbar {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  background: var(--kalotyp-track);
-  border-radius: var(--kalotyp-radius-lg);
-}
-
-.kalotyp-annotate-tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--kalotyp-muted);
-  font-size: 16px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: var(--kalotyp-transition);
-}
-
-.kalotyp-annotate-tool svg {
-  display: block;
-  width: 18px;
-  height: 18px;
-}
-
-.kalotyp-annotate-tool:hover {
-  color: rgb(var(--color-foreground));
-}
-
-.kalotyp-annotate-tool:focus-visible {
-  outline: none;
-  box-shadow: var(--kalotyp-focus-shadow);
-}
-
-.kalotyp-annotate-tool[aria-pressed="true"] {
-  background: rgb(var(--color-background));
-  border-color: var(--kalotyp-border);
-  color: rgb(var(--color-foreground));
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-
-.kalotyp-annotate-style-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-/* ----- Text controls row (font / size / bold / italic / align) ----- */
-.kalotyp-annotate-text-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-
-.kalotyp-annotate-font {
-  height: var(--kalotyp-control-height);
-  padding: 0 8px;
-  border: 1px solid var(--kalotyp-border);
-  border-radius: var(--kalotyp-radius);
-  background: rgb(var(--color-background));
-  color: rgb(var(--color-foreground));
-  font: inherit;
-  font-size: var(--kalotyp-text-size);
-  cursor: pointer;
-}
-
-.kalotyp-annotate-font:focus-visible {
-  outline: none;
-  box-shadow: var(--kalotyp-focus-shadow);
-}
-
-.kalotyp-annotate-font-size {
-  width: 64px;
-  height: var(--kalotyp-control-height);
-  padding: 0 10px;
-  border: 1px solid var(--kalotyp-border);
-  border-radius: var(--kalotyp-radius);
-  background: rgb(var(--color-background));
-  color: rgb(var(--color-foreground));
-  font: inherit;
-  font-size: var(--kalotyp-text-size);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.kalotyp-annotate-font-size:focus-visible {
-  outline: none;
-  box-shadow: var(--kalotyp-focus-shadow);
-}
-
-.kalotyp-annotate-text-toggle,
-.kalotyp-annotate-align-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: var(--kalotyp-control-height);
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--kalotyp-muted);
-  cursor: pointer;
-  transition: var(--kalotyp-transition);
-}
-
-.kalotyp-annotate-text-toggle svg,
-.kalotyp-annotate-align-button svg {
-  display: block;
-  width: 18px;
-  height: 18px;
-}
-
-.kalotyp-annotate-text-toggle:hover,
-.kalotyp-annotate-align-button:hover {
-  color: rgb(var(--color-foreground));
-}
-
-.kalotyp-annotate-text-toggle:focus-visible,
-.kalotyp-annotate-align-button:focus-visible {
-  outline: none;
-  box-shadow: var(--kalotyp-focus-shadow);
-}
-
-.kalotyp-annotate-text-toggle[aria-pressed="true"],
-.kalotyp-annotate-align-button[aria-checked="true"] {
-  background: rgb(var(--color-background));
-  border-color: var(--kalotyp-border);
-  color: rgb(var(--color-foreground));
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-
+.kalotyp-annotate-toolbar,
 .kalotyp-annotate-align {
-  display: inline-flex;
-  align-items: center;
   gap: 2px;
 }
 
-.kalotyp-annotate-swatches {
-  display: inline-flex;
+.kalotyp-annotate-align,
+.kalotyp-annotate-swatches,
+.kalotyp-annotate-style-row,
+.kalotyp-annotate-text-row,
+.kalotyp-annotate-stroke-label {
+  display: flex;
   align-items: center;
+}
+
+.kalotyp-annotate-swatches {
+  gap: 6px;
+}
+
+.kalotyp-annotate-style-row {
+  gap: 12px;
+}
+
+.kalotyp-annotate-text-row {
   gap: 4px;
 }
 
+.kalotyp-annotate-stroke-label {
+  gap: 8px;
+  color: var(--kalotyp-muted);
+  font-size: var(--kalotyp-text-size);
+}
+
+.kalotyp-annotate-stroke {
+  width: 110px;
+}
+
 .kalotyp-annotate-swatch {
-  width: 22px;
-  height: 22px;
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 24px;
   padding: 0;
-  border: 2px solid var(--kalotyp-border);
+  border: 1px solid var(--kalotyp-border-strong);
   border-radius: 50%;
   background: var(--kalotyp-swatch, currentColor);
   cursor: pointer;
-  transition: var(--kalotyp-transition);
-}
-
-.kalotyp-annotate-swatch:hover {
-  transform: scale(1.08);
 }
 
 .kalotyp-annotate-swatch:focus-visible {
@@ -385,177 +240,23 @@
 }
 
 .kalotyp-annotate-swatch[aria-checked="true"] {
-  border-color: rgb(var(--color-foreground));
-  box-shadow: 0 0 0 1px rgb(var(--color-background)) inset;
+  outline: 2px solid rgb(var(--color-foreground));
+  outline-offset: 2px;
 }
 
-/* Hex code input — single typed colour control (Phase 6.6 polish:
- * the native `<input type="color">` was dropped because it
- * duplicated the swatches' role).
- *
- * A leading swatch chip sits inside the input as a visual preview of
- * the active colour; it picks up `--kalotyp-hex-swatch` from the
- * input's inline style which the panel updates on every committed
- * value. The chip is decorative; the input itself reads the value.
- * Width is fitted to `#000000` plus the chip plus padding. */
+/* The field shows the colour it names. */
 .kalotyp-annotate-hex {
-  width: 116px;
-  height: 28px;
-  padding: 0 8px 0 32px;
-  border: 1px solid var(--kalotyp-border);
-  border-radius: var(--kalotyp-radius);
-  background: rgb(var(--color-background));
+  width: 98px;
+  padding-left: 30px;
   background-image: linear-gradient(
     var(--kalotyp-hex-swatch, #000),
     var(--kalotyp-hex-swatch, #000)
   );
   background-repeat: no-repeat;
-  background-position: 6px center;
-  background-size: 18px 18px;
-  color: rgb(var(--color-foreground));
-  font: inherit;
-  font-size: var(--kalotyp-text-size);
-  text-transform: lowercase;
-  font-variant-numeric: tabular-nums;
+  background-position: 7px center;
+  background-size: 16px 16px;
 }
 
-.kalotyp-annotate-hex:focus-visible {
-  outline: none;
-  border-color: rgb(var(--color-foreground));
-  box-shadow: var(--kalotyp-focus-shadow);
-}
-
-.kalotyp-annotate-stroke-label {
-  font-size: var(--kalotyp-text-size);
-  color: var(--kalotyp-muted);
-}
-
-.kalotyp-annotate-stroke {
-  width: 120px;
-}
-
-.kalotyp-annotate-delete {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--kalotyp-control-height);
-  padding: 0 12px;
-  border: 1px solid var(--kalotyp-border);
-  border-radius: var(--kalotyp-radius);
-  background: transparent;
-  color: rgb(var(--color-foreground));
-  font: inherit;
-  font-size: var(--kalotyp-text-size);
-  cursor: pointer;
-  transition: var(--kalotyp-transition);
-}
-
-.kalotyp-annotate-delete svg {
-  width: 14px;
-  height: 14px;
-}
-
-.kalotyp-annotate-delete:hover:not(:disabled) {
-  background: var(--kalotyp-soft);
-  border-color: var(--kalotyp-border-strong);
-}
-
-.kalotyp-annotate-delete:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* Insert-at-centre button. Same control
- * rhythm as the delete button — same height, same border radius —
- * so the row reads as one toolbar to mouse and screen-reader users
- * alike. Disabled state styles match `kalotyp-annotate-delete:disabled`.
- */
-.kalotyp-annotate-insert {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: var(--kalotyp-control-height);
-  padding: 0 12px;
-  border: 1px solid var(--kalotyp-border);
-  border-radius: var(--kalotyp-radius);
-  background: transparent;
-  color: rgb(var(--color-foreground));
-  font: inherit;
-  font-size: var(--kalotyp-text-size);
-  cursor: pointer;
-  transition: var(--kalotyp-transition);
-}
-
-.kalotyp-annotate-insert svg {
-  width: 14px;
-  height: 14px;
-}
-
-.kalotyp-annotate-insert:hover:not(:disabled) {
-  background: var(--kalotyp-soft);
-  border-color: var(--kalotyp-border-strong);
-}
-
-.kalotyp-annotate-insert:focus-visible {
-  outline: none;
-  border-color: rgb(var(--color-foreground));
-  box-shadow: var(--kalotyp-focus-shadow);
-}
-
-.kalotyp-annotate-insert:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-/* Per-selection coordinate inputs. The row is
- * hidden until a keyboard-placeable shape is selected; uses the same
- * field/label/input rhythm as crop's dimension inputs so the two
- * surfaces feel like one editor — a user who learned to crop with a
- * keyboard transfers the pattern to annotation without retraining.
- */
-.kalotyp-annotate-coords {
-  display: flex;
-  align-items: end;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: 100%;
-  margin-top: 6px;
-}
-
-.kalotyp-annotate-coords[hidden] {
-  display: none;
-}
-
-.kalotyp-annotate-coords-field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.kalotyp-annotate-coords-label {
-  font-size: 12px;
-  color: var(--kalotyp-muted);
-  font-weight: 500;
-}
-
-.kalotyp-annotate-coords-input {
-  width: 80px;
-  height: var(--kalotyp-control-height);
-  padding: 0 10px;
-  border: 1px solid var(--kalotyp-border);
-  border-radius: var(--kalotyp-radius);
-  background: rgb(var(--color-background));
-  color: rgb(var(--color-foreground));
-  font: inherit;
-  font-size: var(--kalotyp-text-size);
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.kalotyp-annotate-coords-input:focus-visible {
-  outline: none;
-  border-color: rgb(var(--color-foreground));
-  box-shadow: var(--kalotyp-focus-shadow);
-  background: rgb(var(--color-background));
+.kalotyp-annotate-font-size {
+  width: 60px;
 }

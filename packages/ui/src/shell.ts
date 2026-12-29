@@ -6,7 +6,6 @@ export interface ShellOptions {
   onExportClick: () => void;
   onCloseClick: () => void;
   onOutputSettingsClick: () => void;
-  onPrefsClick: () => void;
 }
 
 export interface ShellHandle {
@@ -14,10 +13,10 @@ export interface ShellHandle {
   readonly modal: HTMLElement;
   readonly root: HTMLElement;
   readonly exportButton: HTMLButtonElement;
-  /** Caret button next to Save — opens the output-format popover. */
+  /** Caret button next to Save — opens the save settings. */
   readonly outputSettingsButton: HTMLButtonElement;
-  /** Gear button next to close — opens the Preferences modal. */
-  readonly prefsButton: HTMLButtonElement;
+  /** Holds undo and redo, next to Save. */
+  readonly historySlot: HTMLElement;
   readonly closeButton: HTMLButtonElement;
   readonly stage: HTMLElement;
   readonly utilMain: HTMLElement;
@@ -33,11 +32,9 @@ export function mountShell(options: ShellOptions): ShellHandle {
   const onExport = () => options.onExportClick();
   const onClose = () => options.onCloseClick();
   const onOutputSettings = () => options.onOutputSettingsClick();
-  const onPrefs = () => options.onPrefsClick();
   dom.exportButton.addEventListener('click', onExport);
   dom.closeButton.addEventListener('click', onClose);
   dom.outputSettingsButton.addEventListener('click', onOutputSettings);
-  dom.prefsButton.addEventListener('click', onPrefs);
 
   options.host.appendChild(dom.editor);
 
@@ -54,7 +51,7 @@ export function mountShell(options: ShellOptions): ShellHandle {
     root: dom.root,
     exportButton: dom.exportButton,
     outputSettingsButton: dom.outputSettingsButton,
-    prefsButton: dom.prefsButton,
+    historySlot: dom.historySlot,
     closeButton: dom.closeButton,
     stage: dom.stage,
     utilMain: dom.utilMain,
@@ -64,7 +61,6 @@ export function mountShell(options: ShellOptions): ShellHandle {
       dom.exportButton.removeEventListener('click', onExport);
       dom.closeButton.removeEventListener('click', onClose);
       dom.outputSettingsButton.removeEventListener('click', onOutputSettings);
-      dom.prefsButton.removeEventListener('click', onPrefs);
       dom.editor.remove();
     },
   };

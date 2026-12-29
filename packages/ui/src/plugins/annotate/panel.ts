@@ -1,8 +1,7 @@
 /**
- * Build the annotation panel: tool toolbar on the left, style
- * controls on the right. Mirrors the layout-rhythm conventions the
- * other Phase 2 panels (rotate, flip, resize) established — flat
- * row(s) of controls under `.kalotyp-util-main`.
+ * Build the annotation panel, one row: the tools, then the options of the
+ * active tool or the selected shape. On narrow screens the options replace the
+ * tools, with a back button.
  */
 
 import {
@@ -12,6 +11,8 @@ import {
   TEXT_FONTS,
   type TextAlign,
 } from '@magicpages/kalotyp-core';
+import { buildBackButton } from '../../dom/back-button.js';
+import { buildNumbersToggle } from '../../dom/numbers-toggle.js';
 import { icon } from '../../icons.js';
 
 export interface AnnotatePanelOptions {
@@ -33,8 +34,10 @@ export interface AnnotatePanelOptions {
   onToggleItalic(): void;
   onAlignChange(align: TextAlign): void;
   onDeleteSelected(): void;
+  /** Leave the options for the list of tools (narrow screens). */
+  onBack(): void;
   /**
-   * Insert the active drawing tool's default shape at image centre
+   * Insert the active drawing tool's default shape at image center
    * (Phase 6.3). The panel disables the button when the active tool
    * is `select`, `freehand`, or `highlight` — see
    * `isKeyboardPlaceableKind` in core.
@@ -63,7 +66,16 @@ export interface AnnotatePanel {
    * the font/size/bold/italic/align row; `emoji` hides the colour + stroke
    * controls (an emoji carries its own colour). Stroke width hides for both.
    */
-  setControlsMode(mode: { readonly text: boolean; readonly emoji: boolean }): void;
+  setControlsMode(mode: AnnotateControlsMode): void;
+  /** Unfold the position fields. */
+  showNumbers(): void;
+}
+
+export interface AnnotateControlsMode {
+  /** A drawing tool is active or a shape is selected, so there are options to show. */
+  readonly editing: boolean;
+  readonly text: boolean;
+  readonly emoji: boolean;
 }
 
 /**
@@ -109,13 +121,13 @@ const FONT_SIZE_MAX = 400;
 
 export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel {
   const container = document.createElement('div');
-  container.className = 'kalotyp-annotate-panel';
+  container.className = 'kalotyp-panel kalotyp-annotate-panel';
   container.setAttribute('role', 'group');
   container.setAttribute('aria-label', 'Annotate');
 
   // ----- Tool toolbar -----
   const toolbar = document.createElement('div');
-  toolbar.className = 'kalotyp-annotate-toolbar';
+  toolbar.className = 'kalotyp-panel-tools kalotyp-annotate-toolbar';
   toolbar.setAttribute('role', 'toolbar');
   toolbar.setAttribute('aria-label', 'Annotation tools');
 
@@ -123,7 +135,7 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
   for (const def of TOOL_DEFS) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'kalotyp-annotate-tool';
+    button.className = 'kalotyp-chip kalotyp-annotate-tool';
     button.dataset.tool = def.id;
     button.setAttribute('aria-label', def.label);
     button.title = def.label;
@@ -168,7 +180,7 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
   let lastValidHex = normaliseColorForInput(options.initialStyle.color);
   const hexInput = document.createElement('input');
   hexInput.type = 'text';
-  hexInput.className = 'kalotyp-annotate-hex';
+  hexInput.className = 'kalotyp-input kalotyp-annotate-hex';
   hexInput.value = lastValidHex;
   hexInput.maxLength = 7;
   hexInput.spellcheck = false;
@@ -203,7 +215,7 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
 
   const strokeRange = document.createElement('input');
   strokeRange.type = 'range';
-  strokeRange.className = 'kalotyp-annotate-stroke';
+  strokeRange.className = 'kalotyp-slider kalotyp-annotate-stroke';
   strokeRange.min = '1';
   strokeRange.max = '40';
   strokeRange.step = '1';
@@ -217,8 +229,8 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
 
   const deleteButton = document.createElement('button');
   deleteButton.type = 'button';
-  deleteButton.className = 'kalotyp-annotate-delete';
-  deleteButton.innerHTML = `${icon('delete')}<span>Delete</span>`;
+  deleteButton.className = 'kalotyp-chip kalotyp-annotate-delete';
+  deleteButton.innerHTML = icon('delete');
   deleteButton.setAttribute('aria-label', 'Delete selected annotation');
   deleteButton.title = 'Delete (Del)';
   deleteButton.disabled = !options.canDelete;
@@ -226,24 +238,20 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
 
   // Insert-at-centre button. The keyboard-only
   // path for placing a shape: pick a tool, press this, get a default
-  // shape at image centre, then position via the coordinate inputs.
+  // shape at image center, then position via the coordinate inputs.
   // Pointer users can ignore it — the canvas drag still works for
   // them. The button is disabled for tools that can't be placed
   // without a path (freehand, highlight) and for `select`.
   const insertButton = document.createElement('button');
   insertButton.type = 'button';
-  insertButton.className = 'kalotyp-annotate-insert';
-  insertButton.innerHTML = `${icon('plus')}<span>Insert at centre</span>`;
-  insertButton.setAttribute('aria-label', 'Insert annotation at image centre');
-  insertButton.title = 'Insert at centre';
+  insertButton.className = 'kalotyp-chip kalotyp-annotate-insert';
+  insertButton.innerHTML = icon('plus');
+  insertButton.setAttribute('aria-label', 'Insert annotation at image center');
+  insertButton.title = 'Insert at center';
   insertButton.disabled = !canInsertForTool(options.initialTool);
   insertButton.addEventListener('click', () => options.onInsertAtCenter());
 
-  styleRow.appendChild(swatchGroup);
-  styleRow.appendChild(hexInput);
-  styleRow.appendChild(strokeWrap);
-  styleRow.appendChild(insertButton);
-  styleRow.appendChild(deleteButton);
+  styleRow.append(swatchGroup, hexInput, strokeWrap);
 
   // ----- Text controls (font family / size / bold / italic / align) -----
   const textRow = document.createElement('div');
@@ -251,7 +259,7 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
   textRow.style.display = 'none';
 
   const fontSelect = document.createElement('select');
-  fontSelect.className = 'kalotyp-annotate-font';
+  fontSelect.className = 'kalotyp-input kalotyp-select kalotyp-annotate-font';
   fontSelect.setAttribute('aria-label', 'Font');
   for (const font of TEXT_FONTS) {
     const option = document.createElement('option');
@@ -267,7 +275,7 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
   let lastValidFontSize = options.initialStyle.fontSize;
   const fontSizeInput = document.createElement('input');
   fontSizeInput.type = 'number';
-  fontSizeInput.className = 'kalotyp-annotate-font-size';
+  fontSizeInput.className = 'kalotyp-input kalotyp-annotate-font-size';
   fontSizeInput.min = String(FONT_SIZE_MIN);
   fontSizeInput.max = String(FONT_SIZE_MAX);
   fontSizeInput.step = '1';
@@ -287,7 +295,7 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
 
   const boldButton = document.createElement('button');
   boldButton.type = 'button';
-  boldButton.className = 'kalotyp-annotate-text-toggle';
+  boldButton.className = 'kalotyp-chip kalotyp-annotate-text-toggle';
   boldButton.innerHTML = icon('bold');
   boldButton.setAttribute('aria-label', 'Bold');
   boldButton.title = 'Bold';
@@ -299,7 +307,7 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
 
   const italicButton = document.createElement('button');
   italicButton.type = 'button';
-  italicButton.className = 'kalotyp-annotate-text-toggle';
+  italicButton.className = 'kalotyp-chip kalotyp-annotate-text-toggle';
   italicButton.innerHTML = icon('italic');
   italicButton.setAttribute('aria-label', 'Italic');
   italicButton.title = 'Italic';
@@ -322,7 +330,7 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
   for (const def of ALIGN_DEFS) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'kalotyp-annotate-align-button';
+    button.className = 'kalotyp-chip kalotyp-annotate-align-button';
     button.setAttribute('role', 'radio');
     button.setAttribute('aria-label', def.label);
     button.title = def.label;
@@ -342,15 +350,21 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
   textRow.appendChild(italicButton);
   textRow.appendChild(alignGroup);
 
-  container.appendChild(toolbar);
-  container.appendChild(styleRow);
-  container.appendChild(textRow);
-  // Coordinate-input slot. The mount layer
-  // appends the inputs into this slot after constructing the panel,
-  // so the panel doesn't need to know per-shape geometry. The slot
-  // sits below the style row inside the panel container so a
-  // keyboard user finds it via natural Tab order.
-  container.appendChild(options.coordInputs);
+  const numbers = buildNumbersToggle(options.coordInputs, 'Exact size');
+
+  const optionsGroup = document.createElement('div');
+  optionsGroup.className = 'kalotyp-panel-options';
+  optionsGroup.append(insertButton, deleteButton, styleRow, textRow, numbers.container);
+
+  const hint = document.createElement('p');
+  hint.className = 'kalotyp-panel-hint';
+  hint.textContent = 'Pick a tool, then draw on the picture.';
+
+  const back = buildBackButton('Back to the tools', () => {
+    options.onBack();
+    toolButtons.get('select')?.focus();
+  });
+  container.append(back, toolbar, hint, optionsGroup);
 
   function setActiveTool(tool: AnnotateTool): void {
     for (const [id, button] of toolButtons) {
@@ -389,7 +403,8 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
     deleteButton.disabled = !canDelete;
   }
 
-  function setControlsMode(mode: { readonly text: boolean; readonly emoji: boolean }): void {
+  function setControlsMode(mode: AnnotateControlsMode): void {
+    container.toggleAttribute('data-editing', mode.editing);
     textRow.style.display = mode.text ? '' : 'none';
     // An emoji sticker carries its own colour, so the colour controls don't
     // apply — hide the swatches + hex input while emoji is in play.
@@ -419,6 +434,7 @@ export function buildAnnotatePanel(options: AnnotatePanelOptions): AnnotatePanel
     setStyle,
     setCanDelete,
     setControlsMode,
+    showNumbers: () => numbers.open(),
   };
 }
 

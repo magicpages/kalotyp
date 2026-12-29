@@ -35,14 +35,14 @@ import {
   type Viewport,
   type ViewportController,
 } from '@magicpages/kalotyp-core';
+import { STAGE_PADDING_PX } from '../../canvas/stage-padding.js';
+import { onEscape } from '../../dom/escape.js';
 import { attachPointerDrag, clientToElement, type DragHandlers } from '../../dom/pointer-drag.js';
 import { buildRedactCoordInputs } from './coord-inputs.js';
 import { buildRedactPanel, type RedactPanel } from './panel.js';
 import { paintRedactImageLayer, paintRedactLiveLayer, paintRedactRegionsLayer } from './render.js';
 import { buildRedactSelectionLayer } from './selection.js';
 import { buildRedactStage } from './stage.js';
-
-const STAGE_PADDING_PX = 32;
 
 export interface MountRedactOptions {
   readonly stageHost: HTMLElement;
@@ -274,8 +274,9 @@ export function mountRedactUtility(options: MountRedactOptions): MountRedactHand
     });
     store.update((current) => ({ ...addRegion(current, region), nextRegionNumber }));
     announce(
-      'Redaction region placed at centre. Use arrow keys to nudge, or edit coordinates below.',
+      'Redaction region placed at center. Use arrow keys to nudge, or edit coordinates below.',
     );
+    panel.showNumbers();
     requestAnimationFrame(() => {
       const firstInput = coordInputs.container.querySelector<HTMLInputElement>(
         '.kalotyp-redact-coords-input',
@@ -394,15 +395,6 @@ export function mountRedactUtility(options: MountRedactOptions): MountRedactHand
     const target = event.target as Element | null;
     if (isEditableTarget(target)) return;
     const state = store.get();
-    if (event.key === 'Escape') {
-      if (state.selectedId !== null) {
-        event.preventDefault();
-        event.stopPropagation();
-        store.update((current) => selectRedactRegion(current, null));
-        announce('Selection cleared.');
-      }
-      return;
-    }
     if (event.key === 'Delete' || event.key === 'Backspace') {
       if (state.selectedId === null) return;
       event.preventDefault();
@@ -437,10 +429,18 @@ export function mountRedactUtility(options: MountRedactOptions): MountRedactHand
     }
   };
   document.addEventListener('keydown', onKeyDown, true);
+  const stopEscape = onEscape((event) => {
+    if (isEditableTarget(event.target as Element | null)) return false;
+    if (store.get().selectedId === null) return false;
+    store.update((current) => selectRedactRegion(current, null));
+    announce('Selection cleared.');
+    return true;
+  });
 
   return {
     destroy() {
       document.removeEventListener('keydown', onKeyDown, true);
+      stopEscape();
       removeHitDrag();
       unsubscribe();
       unsubscribeViewport?.();

@@ -9,13 +9,18 @@ import {
   AlignLeft,
   AlignRight,
   ArrowRight,
+  Blend,
   Bold as BoldIcon,
   Check as CheckIcon,
   ChevronDown,
+  ChevronLeft,
   Circle as CircleIcon,
   X as CloseIcon,
+  Crop as CropIcon,
+  EyeOff,
   FlipHorizontal2,
   FlipVertical2,
+  Frame as FrameIcon,
   Highlighter,
   Italic as ItalicIcon,
   Keyboard as KeyboardIcon,
@@ -23,12 +28,17 @@ import {
   Link2Off,
   MousePointer2,
   Pencil,
+  PenLine,
   Plus as PlusIcon,
   Redo2,
+  RotateCcw,
+  RotateCw,
+  Scaling,
   Search as SearchIcon,
-  Settings as SettingsIcon,
+  SlidersHorizontal,
   Smile as SmileIcon,
   Square,
+  Sticker as StickerIcon,
   Trash2,
   Type as TypeIcon,
   Undo2,
@@ -86,7 +96,6 @@ export type IconName =
   | 'flipHorizontal'
   | 'flipVertical'
   | 'chevronDown'
-  | 'settings'
   | 'keyboard'
   | 'bold'
   | 'italic'
@@ -95,7 +104,18 @@ export type IconName =
   | 'alignRight'
   | 'emoji'
   | 'search'
-  | 'upload';
+  | 'upload'
+  | 'crop'
+  | 'rotate'
+  | 'rotateBack'
+  | 'filter'
+  | 'adjust'
+  | 'annotate'
+  | 'sticker'
+  | 'redact'
+  | 'resize'
+  | 'frame'
+  | 'back';
 
 // Every `as IconNode` below narrows Lucide's node type: its attribute values
 // are typed `string | number | undefined`, but Lucide's icon data never holds
@@ -132,14 +152,13 @@ function resolve(name: IconName): IconNode {
       return Link2Off as IconNode;
     case 'plus':
       return PlusIcon as IconNode;
+    // Lucide names these after the mirror line, we name them after the direction.
     case 'flipHorizontal':
-      return FlipHorizontal2 as IconNode;
-    case 'flipVertical':
       return FlipVertical2 as IconNode;
+    case 'flipVertical':
+      return FlipHorizontal2 as IconNode;
     case 'chevronDown':
       return ChevronDown as IconNode;
-    case 'settings':
-      return SettingsIcon as IconNode;
     case 'keyboard':
       return KeyboardIcon as IconNode;
     case 'bold':
@@ -158,6 +177,28 @@ function resolve(name: IconName): IconNode {
       return SearchIcon as IconNode;
     case 'upload':
       return UploadIcon as IconNode;
+    case 'crop':
+      return CropIcon as IconNode;
+    case 'rotate':
+      return RotateCw as IconNode;
+    case 'rotateBack':
+      return RotateCcw as IconNode;
+    case 'filter':
+      return Blend as IconNode;
+    case 'adjust':
+      return SlidersHorizontal as IconNode;
+    case 'annotate':
+      return PenLine as IconNode;
+    case 'sticker':
+      return StickerIcon as IconNode;
+    case 'redact':
+      return EyeOff as IconNode;
+    case 'resize':
+      return Scaling as IconNode;
+    case 'frame':
+      return FrameIcon as IconNode;
+    case 'back':
+      return ChevronLeft as IconNode;
   }
 }
 

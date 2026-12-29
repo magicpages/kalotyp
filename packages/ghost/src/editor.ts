@@ -52,6 +52,7 @@ import {
   createResizePlugin,
   createRotatePlugin,
   createStickerPlugin,
+  DEFAULT_PREFERENCES,
   type FocusTrapHandle,
   getSiteScope,
   icon,
@@ -62,8 +63,6 @@ import {
   type OutputPopoverHandle,
   openCheatsheet,
   openOutputPopover,
-  openPreferencesModal,
-  type PreferencesModalHandle,
   savePreferences,
   setActiveUtilityButton,
   type UtilityNavElements,
@@ -134,16 +133,16 @@ const defaultDependencies: EditorDependencies = {
 };
 
 const NAV_ORDER: readonly UtilityNavEntry[] = [
-  { id: 'crop', label: 'Crop' },
-  { id: 'rotate', label: 'Rotate' },
-  { id: 'flip', label: 'Flip' },
-  { id: 'filter', label: 'Filter' },
-  { id: 'finetune', label: 'Finetune' },
-  { id: 'annotate', label: 'Annotate' },
-  { id: 'sticker', label: 'Sticker' },
-  { id: 'redact', label: 'Redact' },
-  { id: 'resize', label: 'Resize' },
-  { id: 'frame', label: 'Frame' },
+  { id: 'crop', label: 'Crop', icon: 'crop' },
+  { id: 'rotate', label: 'Rotate', icon: 'rotate' },
+  { id: 'flip', label: 'Flip', icon: 'flipHorizontal' },
+  { id: 'filter', label: 'Filter', icon: 'filter' },
+  { id: 'finetune', label: 'Finetune', icon: 'adjust' },
+  { id: 'annotate', label: 'Annotate', icon: 'annotate' },
+  { id: 'sticker', label: 'Sticker', icon: 'sticker' },
+  { id: 'redact', label: 'Redact', icon: 'redact' },
+  { id: 'resize', label: 'Resize', icon: 'resize' },
+  { id: 'frame', label: 'Frame', icon: 'frame' },
 ];
 
 /** Past these, browsers hand out blank canvases instead of an error. */
@@ -213,7 +212,6 @@ export function openDefaultEditor(
     });
   });
   let outputPopover: OutputPopoverHandle | null = null;
-  let preferencesModal: PreferencesModalHandle | null = null;
   let cheatsheet: CheatsheetHandle | null = null;
 
   const session: SessionState = {
@@ -240,9 +238,6 @@ export function openDefaultEditor(
     onOutputSettingsClick: () => {
       toggleOutputPopover();
     },
-    onPrefsClick: () => {
-      togglePreferencesModal();
-    },
   });
 
   const initialActiveId: UtilityId = readInitialUtility(options);
@@ -263,7 +258,7 @@ export function openDefaultEditor(
   });
   historyControls.undoButton.disabled = true;
   historyControls.redoButton.disabled = true;
-  shell.modal.appendChild(historyControls.container);
+  shell.historySlot.appendChild(historyControls.container);
 
   shell.exportButton.disabled = true;
   showStatus(shell.stage, 'Loading image…', session);
@@ -522,10 +517,18 @@ export function openDefaultEditor(
       host: shell.editor,
       anchor: shell.outputSettingsButton,
       store: outputStore,
-      canSave: () => !exporting && !shell.exportButton.disabled,
-      onSaveAndClose: () => {
-        outputPopover?.close();
-        void handleExport();
+      preferences: {
+        get: () => preferences,
+        update: applyPrefsPatch,
+        reset: () => {
+          preferences = { ...DEFAULT_PREFERENCES };
+          outputStore.set({
+            mimeChoice: preferences.outputMimeChoice,
+            quality: preferences.outputQuality,
+            stripMetadata: preferences.outputStripMetadata,
+          });
+          schedulePrefsSave();
+        },
       },
       onClose: () => {
         outputPopover = null;
@@ -542,29 +545,6 @@ export function openDefaultEditor(
       host: shell.editor,
       onClose: () => {
         cheatsheet = null;
-      },
-    });
-  }
-
-  function togglePreferencesModal(): void {
-    if (preferencesModal) {
-      preferencesModal.close();
-      return;
-    }
-    preferencesModal = openPreferencesModal({
-      host: shell.editor,
-      initial: preferences,
-      onChange: (next) => {
-        preferences = next;
-        outputStore.set({
-          mimeChoice: next.outputMimeChoice,
-          quality: next.outputQuality,
-          stripMetadata: next.outputStripMetadata,
-        });
-        schedulePrefsSave();
-      },
-      onClose: () => {
-        preferencesModal = null;
       },
     });
   }
@@ -636,8 +616,6 @@ export function openDefaultEditor(
     destroyed = true;
     outputPopover?.close();
     outputPopover = null;
-    preferencesModal?.close();
-    preferencesModal = null;
     cheatsheet?.close();
     cheatsheet = null;
     if (prefsSaveTimer !== undefined) {

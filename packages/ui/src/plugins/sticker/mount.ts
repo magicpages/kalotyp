@@ -26,6 +26,7 @@ import {
   type Viewport,
   type ViewportController,
 } from '@magicpages/kalotyp-core';
+import { STAGE_PADDING_PX } from '../../canvas/stage-padding.js';
 import { attachPointerDrag, clientToElement } from '../../dom/pointer-drag.js';
 import { buildCoordInputs } from '../annotate/coord-inputs.js';
 import { paintImageLayer, paintShapesLayer } from '../annotate/render.js';
@@ -37,8 +38,6 @@ import type { LibrarySticker } from './assets.js';
 import { buildEmojiPicker } from './emoji-picker.js';
 import type { StickerLibrary } from './library.js';
 import { buildStickerPanel } from './panel.js';
-
-const STAGE_PADDING_PX = 32;
 
 export interface MountStickerOptions {
   readonly stageHost: HTMLElement;
@@ -149,7 +148,7 @@ export function mountStickerUtility(options: MountStickerOptions): MountStickerH
       return { ...addShape(current, create(id)), nextShapeNumber };
     });
     commit();
-    announce(`${label} placed at centre. Use arrow keys to nudge, or edit coordinates below.`);
+    announce(`${label} placed at center. Use arrow keys to nudge, or edit coordinates below.`);
   }
 
   function place(sticker: LibrarySticker): void {

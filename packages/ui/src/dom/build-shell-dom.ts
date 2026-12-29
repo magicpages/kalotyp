@@ -4,16 +4,14 @@ export interface ShellDom {
   readonly editor: HTMLElement;
   readonly modal: HTMLElement;
   readonly root: HTMLElement;
-  readonly main: HTMLElement;
   readonly stage: HTMLElement;
   readonly navTools: HTMLElement;
   readonly utilMain: HTMLElement;
-  readonly utilFooter: HTMLElement;
   readonly closeButton: HTMLButtonElement;
-  /** Gear icon — opens the Preferences modal. */
-  readonly prefsButton: HTMLButtonElement;
   readonly exportButton: HTMLButtonElement;
-  /** Caret next to Save — opens the output-format popover; the Save button itself bypasses it. */
+  /** Holds undo and redo, next to Save. */
+  readonly historySlot: HTMLElement;
+  /** Caret next to Save — opens the save settings; the Save button itself bypasses them. */
   readonly outputSettingsButton: HTMLButtonElement;
   /** Visually-hidden polite live region for one-shot announcements. */
   readonly liveRegion: HTMLElement;
@@ -76,20 +74,9 @@ export function buildShellDom(options: BuildShellDomOptions): ShellDom {
   closeButton.className = 'kalotyp-button-close';
   closeButton.innerHTML = icon('close');
 
-  const prefsButton = document.createElement('button');
-  prefsButton.type = 'button';
-  prefsButton.title = 'Preferences';
-  prefsButton.setAttribute('aria-label', 'Open editor preferences');
-  prefsButton.setAttribute('aria-haspopup', 'dialog');
-  prefsButton.className = 'kalotyp-button-prefs';
-  prefsButton.innerHTML = icon('settings');
-
   const root = document.createElement('div');
   root.className = 'kalotyp-root';
   root.setAttribute('data-env', 'landscape has-navigation');
-
-  const main = document.createElement('div');
-  main.className = 'kalotyp-main';
 
   const stage = document.createElement('div');
   stage.className = 'kalotyp-stage';
@@ -107,8 +94,8 @@ export function buildShellDom(options: BuildShellDomOptions): ShellDom {
   const navTools = document.createElement('div');
   navTools.className = 'kalotyp-nav-tools';
 
-  const utilFooter = document.createElement('div');
-  utilFooter.className = 'kalotyp-util-footer';
+  const historySlot = document.createElement('div');
+  historySlot.className = 'kalotyp-history-slot';
 
   const exportGroup = document.createElement('div');
   exportGroup.className = 'kalotyp-export-group';
@@ -124,15 +111,14 @@ export function buildShellDom(options: BuildShellDomOptions): ShellDom {
   const outputSettingsButton = document.createElement('button');
   outputSettingsButton.type = 'button';
   outputSettingsButton.className = 'kalotyp-button-output-settings';
-  outputSettingsButton.title = 'Output settings';
-  outputSettingsButton.setAttribute('aria-label', 'Output settings (format and quality)');
+  outputSettingsButton.title = 'Save settings';
+  outputSettingsButton.setAttribute('aria-label', 'Save settings (format and quality)');
   outputSettingsButton.setAttribute('aria-haspopup', 'dialog');
   outputSettingsButton.setAttribute('aria-expanded', 'false');
   outputSettingsButton.innerHTML = icon('chevronDown');
 
   exportGroup.appendChild(exportButton);
   exportGroup.appendChild(outputSettingsButton);
-  utilFooter.appendChild(exportGroup);
 
   // aria-atomic so screen readers read the whole message, not just diffed tokens.
   const liveRegion = document.createElement('div');
@@ -141,16 +127,11 @@ export function buildShellDom(options: BuildShellDomOptions): ShellDom {
   liveRegion.setAttribute('aria-live', 'polite');
   liveRegion.setAttribute('aria-atomic', 'true');
 
-  main.appendChild(stage);
-  main.appendChild(utilMain);
-
-  root.appendChild(navTools);
-  root.appendChild(main);
-  root.appendChild(utilFooter);
+  // One grid (see base.css): a top bar, the picture, and the settings row. On
+  // narrow screens the tools move from the top bar to the bottom edge.
+  root.append(closeButton, navTools, historySlot, exportGroup, stage, utilMain);
 
   modal.appendChild(title);
-  modal.appendChild(prefsButton);
-  modal.appendChild(closeButton);
   modal.appendChild(root);
   modal.appendChild(liveRegion);
 
@@ -160,13 +141,11 @@ export function buildShellDom(options: BuildShellDomOptions): ShellDom {
     editor,
     modal,
     root,
-    main,
     stage,
     navTools,
     utilMain,
-    utilFooter,
+    historySlot,
     closeButton,
-    prefsButton,
     exportButton,
     outputSettingsButton,
     liveRegion,

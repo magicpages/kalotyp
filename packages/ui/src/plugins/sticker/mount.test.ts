@@ -204,7 +204,7 @@ describe('sticker mount', () => {
   it('moves focus off the Delete button once the selection is gone', () => {
     mount();
     tile('AI').click();
-    const deleteButton = utilHost.querySelector<HTMLButtonElement>('.kalotyp-annotate-delete');
+    const deleteButton = utilHost.querySelector<HTMLButtonElement>('.kalotyp-sticker-delete');
     deleteButton?.focus();
     deleteButton?.click();
     expect(deleteButton?.disabled).toBe(true);

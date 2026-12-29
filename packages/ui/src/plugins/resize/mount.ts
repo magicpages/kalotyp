@@ -188,7 +188,7 @@ function buildResizePanel(options: ResizePanelOptions): ResizePanel {
   // icon centred; aria-pressed carries the state.
   const lockButton = document.createElement('button');
   lockButton.type = 'button';
-  lockButton.className = 'kalotyp-resize-lock';
+  lockButton.className = 'kalotyp-chip kalotyp-resize-lock';
   lockButton.setAttribute('aria-pressed', 'true');
   lockButton.setAttribute('aria-label', 'Lock aspect ratio');
   lockButton.title = 'Lock aspect ratio';
@@ -250,15 +250,14 @@ function makeNumberInput(options: NumberInputOptions): {
   input: HTMLInputElement;
 } {
   const wrapper = document.createElement('label');
-  wrapper.className = 'kalotyp-resize-field';
+  wrapper.className = 'kalotyp-field';
 
   const labelSpan = document.createElement('span');
-  labelSpan.className = 'kalotyp-resize-field-label';
   labelSpan.textContent = options.label;
 
   const input = document.createElement('input');
   input.type = 'number';
-  input.className = 'kalotyp-resize-input';
+  input.className = 'kalotyp-input kalotyp-resize-input';
   input.min = String(options.min);
   input.max = String(options.max);
   input.step = String(options.step);

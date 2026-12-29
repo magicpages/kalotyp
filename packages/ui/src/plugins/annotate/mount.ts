@@ -43,6 +43,7 @@ import {
   type Viewport,
   type ViewportController,
 } from '@magicpages/kalotyp-core';
+import { STAGE_PADDING_PX } from '../../canvas/stage-padding.js';
 import { attachPointerDrag, clientToElement, type DragHandlers } from '../../dom/pointer-drag.js';
 import { buildCoordInputs } from './coord-inputs.js';
 import { ensureAnnotateFontsLoaded } from './fonts-loader.js';
@@ -60,8 +61,6 @@ import {
   startRectGesture,
   type ToolGestureContext,
 } from './tools.js';
-
-const STAGE_PADDING_PX = 32;
 
 export interface MountAnnotateOptions {
   readonly stageHost: HTMLElement;
@@ -391,11 +390,11 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       // typing. Without this the user would have to find another
       // affordance to enter the text — defeats the point.
       openTextEditor(shape);
-      announce('Text annotation placed at centre. Type to enter text.');
+      announce('Text annotation placed at center. Type to enter text.');
       return;
     }
     announce(
-      `${labelForKind(shape.kind)} placed at centre. Use arrow keys to nudge, or edit coordinates below.`,
+      `${labelForKind(shape.kind)} placed at center. Use arrow keys to nudge, or edit coordinates below.`,
     );
     // Move keyboard focus straight into the first coordinate input
     // so a keyboard-only user doesn't have to hunt for the next
@@ -403,6 +402,7 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     // already painted the inputs by the time the click handler
     // returns, but the layout pass may not be settled — defer one
     // animation frame so the input is hit-testable before we focus.
+    panel.showNumbers();
     requestAnimationFrame(() => {
       const firstInput = coordInputs.container.querySelector<HTMLInputElement>(
         '.kalotyp-annotate-coords-input',
@@ -432,7 +432,11 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     const showText = state.activeTool === 'text' || selectedText !== undefined;
     // Emoji and stickers carry their own colours, so both hide the colour row.
     const showEmoji = selected?.kind === 'emoji' || selected?.kind === 'sticker';
-    panel.setControlsMode({ text: showText, emoji: showEmoji });
+    panel.setControlsMode({
+      editing: state.activeTool !== 'select' || selected !== undefined,
+      text: showText,
+      emoji: showEmoji,
+    });
     if (selectedText) {
       panel.setStyle({
         ...state.currentStyle,
@@ -553,6 +557,9 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       commit();
     },
     onInsertAtCenter: () => insertDefaultAtCenter(),
+    onBack: () => {
+      store.update((current) => selectShape(setActiveTool(current, 'select'), null));
+    },
   });
   utilHost.appendChild(panel.container);
   // Load the annotation web fonts (idempotent; Ghost may have them already) and
@@ -753,7 +760,7 @@ function rectsIntersect(
 /**
  * Human-readable label for the keyboard-placement live-region
  * announcement. Each kind reads as a noun in the announcement
- * sentence — "Rectangle placed at centre. Use arrow keys…".
+ * sentence — "Rectangle placed at center. Use arrow keys…".
  */
 function labelForKind(kind: 'rect' | 'ellipse' | 'arrow'): string {
   switch (kind) {

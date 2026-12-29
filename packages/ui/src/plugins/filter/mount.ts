@@ -170,7 +170,7 @@ function buildFilterStrip(options: FilterStripOptions): FilterStrip {
   for (const preset of options.presets) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'kalotyp-filter-thumb';
+    button.className = 'kalotyp-chip kalotyp-filter-thumb';
     button.dataset.presetId = preset.id;
     button.setAttribute('role', 'radio');
     button.setAttribute('aria-checked', 'false');
@@ -185,15 +185,7 @@ function buildFilterStrip(options: FilterStripOptions): FilterStrip {
     canvas.classList.add('kalotyp-filter-thumb-canvas');
     thumbWrap.appendChild(canvas);
 
-    // Active-state checkmark (avoids color-only signalling). aria-hidden: aria-checked is the state carrier.
-    const activeBadge = document.createElement('span');
-    activeBadge.className = 'kalotyp-filter-thumb-check';
-    activeBadge.setAttribute('aria-hidden', 'true');
-    activeBadge.innerHTML = '✓';
-    thumbWrap.appendChild(activeBadge);
-
     const labelEl = document.createElement('span');
-    labelEl.className = 'kalotyp-filter-thumb-label';
     labelEl.textContent = preset.label;
 
     button.appendChild(thumbWrap);

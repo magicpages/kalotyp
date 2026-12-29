@@ -197,7 +197,7 @@ function createToggleButton(
 ): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'kalotyp-toggle-button';
+  button.className = 'kalotyp-chip kalotyp-toggle-button';
   button.innerHTML = `${iconHtml}<span>${label}</span>`;
   button.setAttribute('aria-pressed', 'false');
   button.setAttribute('aria-label', label);

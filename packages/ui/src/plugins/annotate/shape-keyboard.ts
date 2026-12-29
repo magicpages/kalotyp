@@ -12,6 +12,7 @@ import {
   selectShape,
   translateShape,
 } from '@magicpages/kalotyp-core';
+import { onEscape } from '../../dom/escape.js';
 import { selectedShapeOf } from './selection.js';
 
 export interface ShapeKeyboardOptions {
@@ -34,18 +35,6 @@ export function attachShapeKeyboard(options: ShapeKeyboardOptions): () => void {
     // arrows, Esc closes it) opt out of the canvas shortcuts.
     if (target?.closest('[data-kalotyp-own-keys]')) return;
     const state = store.get();
-    if (event.key === 'Escape') {
-      // With a selection, Esc deselects and stops the editor-level
-      // Esc-to-close handler from firing on top. Without one it falls through.
-      if (state.selectedId !== null) {
-        event.preventDefault();
-        event.stopPropagation();
-        store.update((current) => selectShape(current, null));
-        // Focus doesn't move, so a screen reader user needs a cue.
-        announce('Selection cleared.');
-      }
-      return;
-    }
     if (event.key === 'Delete' || event.key === 'Backspace') {
       if (state.selectedId === null) return;
       event.preventDefault();
@@ -75,10 +64,22 @@ export function attachShapeKeyboard(options: ShapeKeyboardOptions): () => void {
       commit();
     }
   };
-  // Capture phase so the tab sees Esc / Delete before the editor's
-  // document-level shortcut handler; ignored keys fall through.
+  const stopEscape = onEscape((event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (isEditableTarget(target) || target?.closest('[data-kalotyp-own-keys]')) return false;
+    if (store.get().selectedId === null) return false;
+    store.update((current) => selectShape(current, null));
+    // Focus doesn't move, so a screen reader user needs a cue.
+    announce('Selection cleared.');
+    return true;
+  });
+  // Capture phase so the tab sees Delete before the editor's document-level
+  // shortcut handler; ignored keys fall through.
   document.addEventListener('keydown', onKeyDown, true);
-  return () => document.removeEventListener('keydown', onKeyDown, true);
+  return () => {
+    stopEscape();
+    document.removeEventListener('keydown', onKeyDown, true);
+  };
 }
 
 /** Inputs, textareas, selects and contenteditable keep their own key handling. */

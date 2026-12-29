@@ -52,10 +52,11 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # Trusted Publishing needs a recent npm. Node 22 ships one new enough,
-      # but pin-bump defensively so provenance + OIDC are always available.
+      # Trusted Publishing needs npm 11.5.1 or newer. Stay on 11: npm 12 wraps
+      # `npm info --json` in an array, which Changesets CLI 2.x can't read. It
+      # then takes every version for unpublished and fails trying to publish it.
       - name: Ensure npm supports trusted publishing
-        run: npm install -g npm@latest
+        run: npm install -g npm@11
 
       - name: Build
         run: pnpm build

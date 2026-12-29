@@ -336,6 +336,8 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
   }
 
   function startTextGesture(event: PointerEvent): void {
+    // Or the click takes the focus from the editor it opens.
+    if (event.pointerType === 'mouse') event.preventDefault();
     const state = store.get();
     const image = toImageSpace(event);
     // Clicking an existing text box re-opens its editor instead of spawning a

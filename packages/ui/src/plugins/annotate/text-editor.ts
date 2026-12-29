@@ -114,6 +114,17 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
     options.onCommit();
   };
 
+  let openedAt = 0;
+  function placeCaretAtEnd(): void {
+    editor.focus();
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+  }
+  // The first click of a double-click can open the editor. The second one then
+  // marks a word, and typing would replace it.
+  editor.addEventListener('dblclick', () => {
+    if (performance.now() - openedAt < 500) placeCaretAtEnd();
+  });
+
   editor.addEventListener('input', onInput);
   editor.addEventListener('keydown', onKeyDown);
   const stopEscape = onEscape(() => {
@@ -152,15 +163,13 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
       editor.style.display = '';
       editor.value = shape.text;
       applyStyles(shape, viewport);
-      // Focus right away, so the first key counts and a phone opens its keyboard.
-      editor.focus();
-      // And once more when the layout has settled. Without this, Safari
-      // occasionally focuses but doesn't place the caret.
+      openedAt = performance.now();
+      // Focus right away: phones only open their keyboard during the tap itself.
+      placeCaretAtEnd();
+      // And again when the layout has settled: the press that opened the editor
+      // can still take the focus away, and Safari may not place the caret.
       requestAnimationFrame(() => {
-        if (activeShape === null || editor.value !== shape.text) return;
-        editor.focus();
-        const end = editor.value.length;
-        editor.setSelectionRange(end, end);
+        if (activeShape !== null) placeCaretAtEnd();
       });
       // `source` is part of the API surface so the caller can pass it through
       // unconditionally; the position math doesn't need it today but a future

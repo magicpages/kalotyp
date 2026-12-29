@@ -28,13 +28,14 @@ export function createBakeCanvas(width: number, height: number): BakeCanvas {
  */
 export function getBakeContext2D(
   bake: BakeCanvas,
+  settings?: CanvasRenderingContext2DSettings,
 ): CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D {
   if (bake.kind === 'offscreen') {
-    const ctx = bake.canvas.getContext('2d');
+    const ctx = bake.canvas.getContext('2d', settings);
     if (!ctx) throw new Error('2D canvas context is not available');
     return ctx;
   }
-  const ctx = bake.canvas.getContext('2d');
+  const ctx = bake.canvas.getContext('2d', settings);
   if (!ctx) throw new Error('2D canvas context is not available');
   return ctx;
 }

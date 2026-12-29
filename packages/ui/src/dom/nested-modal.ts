@@ -1,9 +1,11 @@
 /**
- * Nested overlay (modal or anchored popover) used for the Output popover, Preferences modal,
- * and Keyboard cheatsheet. Lives inside the editor host so the editor's click-capture scope
+ * Nested overlay (modal or anchored popover) used for the save settings and the
+ * keyboard cheatsheet. Lives inside the editor host so the editor's click-capture scope
  * and Ghost's modal-service allowlist still cover it. Traps Tab in capture phase so it wins
  * over the editor's outer trap.
  */
+
+import { onEscape } from './escape.js';
 
 const FOCUSABLE_SELECTOR = [
   'a[href]',
@@ -17,7 +19,7 @@ const FOCUSABLE_SELECTOR = [
 
 export interface NestedModalOptions {
   readonly host: HTMLElement;
-  /** When supplied, the overlay positions as a popover above this element instead of centred. */
+  /** When supplied, the overlay positions as a popover next to this element instead of centred. */
   readonly anchor?: HTMLElement;
   readonly title: string;
   readonly body: HTMLElement;
@@ -98,12 +100,6 @@ export function openNestedModal(options: NestedModalOptions): NestedModalHandle 
   requestAnimationFrame(() => surface.focus());
 
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      event.stopPropagation();
-      requestClose();
-      return;
-    }
     if (event.key !== 'Tab') return;
     const focusable = Array.from(surface.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
     if (focusable.length === 0) {
@@ -130,6 +126,10 @@ export function openNestedModal(options: NestedModalOptions): NestedModalHandle 
 
   // Capture phase so we win over the editor's outer Tab trap.
   document.addEventListener('keydown', onKeyDown, true);
+  const stopEscape = onEscape(() => {
+    requestClose();
+    return true;
+  });
 
   const onClickOutside = (event: MouseEvent): void => {
     const target = event.target as Node | null;
@@ -146,6 +146,7 @@ export function openNestedModal(options: NestedModalOptions): NestedModalHandle 
     if (closing) return;
     closing = true;
     document.removeEventListener('keydown', onKeyDown, true);
+    stopEscape();
     overlay.removeEventListener('mousedown', onClickOutside);
     overlay.dispatchEvent(new Event('kalotyp-nested-cleanup'));
     overlay.remove();
@@ -173,11 +174,13 @@ function positionAnchored(overlay: HTMLElement, surface: HTMLElement, anchor: HT
     right: window.innerWidth,
     bottom: window.innerHeight,
   };
-  // Bottom edge 8px above anchor's top; right edge aligned to anchor's right (keeps it in the gutter).
+  // 8px above the anchor, or below it when there's no room; right edges aligned.
   const surfaceRect = surface.getBoundingClientRect();
-  const top = anchorRect.top - hostRect.top - surfaceRect.height - 8;
+  const above = anchorRect.top - hostRect.top - surfaceRect.height - 8;
+  const top = above >= 8 ? above : anchorRect.bottom - hostRect.top + 8;
   const right = hostRect.right - anchorRect.right;
   surface.style.position = 'absolute';
-  surface.style.top = `${Math.max(8, top)}px`;
+  surface.style.top = `${top}px`;
+  surface.style.maxHeight = `${hostRect.bottom - hostRect.top - top - 8}px`;
   surface.style.right = `${Math.max(8, right)}px`;
 }

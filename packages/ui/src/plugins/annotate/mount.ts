@@ -43,6 +43,7 @@ import {
   type Viewport,
   type ViewportController,
 } from '@magicpages/kalotyp-core';
+import { STAGE_PADDING_PX } from '../../canvas/stage-padding.js';
 import { attachPointerDrag, clientToElement, type DragHandlers } from '../../dom/pointer-drag.js';
 import { buildCoordInputs } from './coord-inputs.js';
 import { ensureAnnotateFontsLoaded } from './fonts-loader.js';
@@ -50,6 +51,7 @@ import { type AnnotatePanel, buildAnnotatePanel } from './panel.js';
 import { paintImageLayer, paintLiveLayer, paintMarqueeLayer, paintShapesLayer } from './render.js';
 import { buildSelectionLayer, selectedShapeOf } from './selection.js';
 import { attachShapeKeyboard } from './shape-keyboard.js';
+import { applyColorToShape, applyStrokeWidthToShape, shapeStyle } from './shape-style.js';
 import { buildAnnotateStage } from './stage.js';
 import { buildTextEditor } from './text-editor.js';
 import {
@@ -60,8 +62,6 @@ import {
   startRectGesture,
   type ToolGestureContext,
 } from './tools.js';
-
-const STAGE_PADDING_PX = 32;
 
 export interface MountAnnotateOptions {
   readonly stageHost: HTMLElement;
@@ -208,32 +208,26 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       if (selected?.kind !== 'text') return;
       store.update((current) => replaceShape(current, { ...selected, text }));
     },
-    onCommit: () => {
-      const selected = selectedShapeOf(store.get());
-      editingTextId = null;
-      textEditor.close();
-      // Drop the text shape entirely if the user committed an empty
-      // string — a blank text shape has no representation.
-      if (selected?.kind === 'text' && selected.text.trim().length === 0) {
-        store.update((current) => deleteShape(current, selected.id));
-      }
-      commit();
-      // Switch back to select so subsequent clicks pick existing
-      // shapes rather than spawning a fresh empty text.
-      store.update((current) => setActiveTool(current, 'select'));
-    },
-    onCancel: () => {
-      const selected = selectedShapeOf(store.get());
-      editingTextId = null;
-      textEditor.close();
-      // If the user cancelled an empty text (the click that created
-      // it), drop the shape so we don't pollute the list.
-      if (selected?.kind === 'text' && selected.text.length === 0) {
-        store.update((current) => deleteShape(current, selected.id));
-      }
-      store.update((current) => setActiveTool(current, 'select'));
-    },
+    onCommit: () => finishText(),
+    // Escape keeps the text too; undo takes it back.
+    onCancel: () => finishText(),
   });
+
+  /** Keep the typed text and close the editor. Does nothing when no text is open. */
+  function finishText(): void {
+    if (editingTextId === null) return;
+    const selected = selectedShapeOf(store.get());
+    editingTextId = null;
+    textEditor.close();
+    // Drop the text shape entirely if it's empty: a blank text has no representation.
+    if (selected?.kind === 'text' && selected.text.trim().length === 0) {
+      store.update((current) => deleteShape(current, selected.id));
+    }
+    commit();
+    // Switch back to select so subsequent clicks pick existing
+    // shapes rather than spawning a fresh empty text.
+    store.update((current) => setActiveTool(current, 'select'));
+  }
 
   // ----- Pointer dispatch on the hit area -----
   const removeHitDrag = attachPointerDrag(stage.hitArea, (event) => {
@@ -271,16 +265,31 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       // marquee. A no-move tap (start === end) deselects.
       return startMarqueeGesture(event);
     }
-    // If the picked shape is already selected, drag it. Otherwise
-    // select it first; the same drag continues through the move. The select
-    // tool only selects/moves — it never enters text edit. Re-editing a text
-    // shape is done with the Text tool (click it to reopen the editor).
-    if (state.selectedId !== picked.id) {
-      store.update((current) => selectShape(current, picked.id));
-    }
-    return startBodyMoveGesture(toolContext, event, picked.id, picked, translateShape, (next) =>
-      store.update((current) => replaceShape(current, next)),
+    // Pressing a shape selects it, and the same drag moves it. Clicking a text
+    // that's already selected edits it, so a double-click works too.
+    const wasSelected = state.selectedId === picked.id;
+    if (!wasSelected) store.update((current) => selectShape(current, picked.id));
+    const move = startBodyMoveGesture(
+      toolContext,
+      event,
+      picked.id,
+      picked,
+      translateShape,
+      (next) => store.update((current) => replaceShape(current, next)),
     );
+    if (picked.kind !== 'text' || !wasSelected) return move;
+    let moved = false;
+    return {
+      ...move,
+      onMove(point) {
+        moved ||= Math.hypot(point.clientX - event.clientX, point.clientY - event.clientY) > 3;
+        if (moved) move.onMove(point);
+      },
+      onCommit() {
+        if (moved) move.onCommit();
+        else openTextEditor(picked);
+      },
+    };
   }
 
   function startMarqueeGesture(event: PointerEvent): DragHandlers {
@@ -321,6 +330,8 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
   }
 
   function startTextGesture(event: PointerEvent): void {
+    // Or the click takes the focus from the editor it opens.
+    if (event.pointerType === 'mouse') event.preventDefault();
     const state = store.get();
     const image = toImageSpace(event);
     // Clicking an existing text box re-opens its editor instead of spawning a
@@ -391,11 +402,11 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       // typing. Without this the user would have to find another
       // affordance to enter the text — defeats the point.
       openTextEditor(shape);
-      announce('Text annotation placed at centre. Type to enter text.');
+      announce('Text annotation placed at center. Type to enter text.');
       return;
     }
     announce(
-      `${labelForKind(shape.kind)} placed at centre. Use arrow keys to nudge, or edit coordinates below.`,
+      `${labelForKind(shape.kind)} placed at center. Use arrow keys to nudge, or edit coordinates below.`,
     );
     // Move keyboard focus straight into the first coordinate input
     // so a keyboard-only user doesn't have to hunt for the next
@@ -403,6 +414,7 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     // already painted the inputs by the time the click handler
     // returns, but the layout pass may not be settled — defer one
     // animation frame so the input is hit-testable before we focus.
+    panel.showNumbers();
     requestAnimationFrame(() => {
       const firstInput = coordInputs.container.querySelector<HTMLInputElement>(
         '.kalotyp-annotate-coords-input',
@@ -432,7 +444,13 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     const showText = state.activeTool === 'text' || selectedText !== undefined;
     // Emoji and stickers carry their own colours, so both hide the colour row.
     const showEmoji = selected?.kind === 'emoji' || selected?.kind === 'sticker';
-    panel.setControlsMode({ text: showText, emoji: showEmoji });
+    // The highlighter always starts yellow; its color can change once it's drawn.
+    const highlighting = state.activeTool === 'highlight' && !selected;
+    panel.setControlsMode({
+      editing: state.activeTool !== 'select' || selected !== undefined,
+      text: showText,
+      emoji: showEmoji || highlighting,
+    });
     if (selectedText) {
       panel.setStyle({
         ...state.currentStyle,
@@ -444,7 +462,8 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
         color: selectedText.color,
       });
     } else {
-      panel.setStyle(state.currentStyle);
+      // The controls show what's selected, not what the next shape will get.
+      panel.setStyle({ ...state.currentStyle, ...(selected ? shapeStyle(selected) : {}) });
     }
   }
 
@@ -513,6 +532,7 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     canDelete: initialState.selectedId !== null,
     coordInputs: coordInputs.container,
     onSelectTool: (tool) => {
+      finishText();
       store.update((current) => setActiveTool(current, tool));
     },
     onColorChange: (color) => {
@@ -549,10 +569,18 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
     onDeleteSelected: () => {
       const id = store.get().selectedId;
       if (!id) return;
+      if (id === editingTextId) {
+        editingTextId = null;
+        textEditor.close();
+      }
       store.update((current) => deleteShape(current, id));
       commit();
     },
     onInsertAtCenter: () => insertDefaultAtCenter(),
+    onBack: () => {
+      finishText();
+      store.update((current) => selectShape(setActiveTool(current, 'select'), null));
+    },
   });
   utilHost.appendChild(panel.container);
   // Load the annotation web fonts (idempotent; Ghost may have them already) and
@@ -616,11 +644,9 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       // default arrow, `text` → I-beam, others → crosshair.
       stage.container.dataset.tool = next.activeTool;
     }
-    if (next.currentStyle !== lastStyle) {
-      lastStyle = next.currentStyle;
-      panel.setStyle(next.currentStyle);
-    }
-    if (selectionChanged || toolChanged) {
+    const styleChanged = next.currentStyle !== lastStyle;
+    lastStyle = next.currentStyle;
+    if (selectionChanged || toolChanged || styleChanged || (shapesChanged && next.selectedId)) {
       syncToolControls(next);
     }
     selectionLayer.update(shapeForHandles(next), viewport);
@@ -653,52 +679,6 @@ export function mountAnnotateUtility(options: MountAnnotateOptions): MountAnnota
       panel.container.remove();
     },
   };
-}
-
-/**
- * Apply a colour change to an existing shape. Each shape kind has its
- * own colour-bearing field — text uses `color`, rect/ellipse use
- * `strokeColor` (and never overwrite `fillColor` from the style row),
- * arrow/freehand/highlight use `color`. This is the small price the
- * discriminated union charges us for cross-cutting style edits.
- */
-function applyColorToShape(shape: Shape, color: string): Shape {
-  switch (shape.kind) {
-    case 'text':
-      return { ...shape, color };
-    case 'rect':
-    case 'ellipse':
-      return { ...shape, strokeColor: color };
-    case 'arrow':
-    case 'freehand':
-    case 'highlight':
-      return { ...shape, color };
-    case 'emoji':
-    case 'sticker':
-      // Emoji and stickers carry their own colours; the colour controls are
-      // hidden for them, so this is unreachable. Return the shape untouched.
-      return shape;
-  }
-}
-
-function applyStrokeWidthToShape(shape: Shape, strokeWidth: number): Shape {
-  switch (shape.kind) {
-    case 'text':
-      // Text has no stroke width; its size is the font-size stepper in the
-      // text controls. The Width slider is hidden when text is in play, so
-      // this branch is unreachable in practice — leave the shape untouched.
-      return shape;
-    case 'rect':
-    case 'ellipse':
-    case 'arrow':
-    case 'freehand':
-    case 'highlight':
-      return { ...shape, strokeWidth };
-    case 'emoji':
-    case 'sticker':
-      // No stroke for emoji or stickers; the Width control is hidden for them.
-      return shape;
-  }
 }
 
 function normaliseExtent(extent: { x: number; y: number; width: number; height: number }): {
@@ -753,7 +733,7 @@ function rectsIntersect(
 /**
  * Human-readable label for the keyboard-placement live-region
  * announcement. Each kind reads as a noun in the announcement
- * sentence — "Rectangle placed at centre. Use arrow keys…".
+ * sentence — "Rectangle placed at center. Use arrow keys…".
  */
 function labelForKind(kind: 'rect' | 'ellipse' | 'arrow'): string {
   switch (kind) {

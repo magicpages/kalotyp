@@ -51,6 +51,7 @@ test.describe('SVG source — crop', () => {
       svgDataUrl(SVG_NO_SIZE),
     );
 
+    await page.locator('.kalotyp-crop-panel .kalotyp-numbers-button').click();
     const widthInput = page.locator('input[aria-label="Width (pixels)"]');
     const heightInput = page.locator('input[aria-label="Height (pixels)"]');
     await expect(widthInput).toBeVisible();

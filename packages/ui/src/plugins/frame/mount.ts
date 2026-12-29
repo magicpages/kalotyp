@@ -26,8 +26,7 @@ import {
   type Viewport,
   type ViewportController,
 } from '@magicpages/kalotyp-core';
-
-const STAGE_PADDING_PX = 32;
+import { STAGE_PADDING_PX } from '../../canvas/stage-padding.js';
 
 export interface MountFrameOptions {
   readonly stageHost: HTMLElement;
@@ -133,10 +132,11 @@ export function mountFrameUtility(options: MountFrameOptions): MountFrameHandle 
 
     const state = store.get();
     const out = frameOutputSize(state.presetId, source.width, source.height);
-    const dx = viewport.displayRect.x;
-    const dy = viewport.displayRect.y;
-    const dw = viewport.displayRect.width;
-    const dh = viewport.displayRect.height;
+    // Whole pixels, or a hairline of the picture shows around rounded corners.
+    const dx = Math.round(viewport.displayRect.x);
+    const dy = Math.round(viewport.displayRect.y);
+    const dw = Math.max(1, Math.round(viewport.displayRect.width));
+    const dh = Math.max(1, Math.round(viewport.displayRect.height));
 
     // For polaroid we need to draw the polaroid border first then
     // the source image inset by its inner-edge thickness. For the
@@ -243,7 +243,7 @@ function buildFrameStrip(options: FrameStripOptions): FrameStrip {
   for (const preset of options.presets) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'kalotyp-frame-thumb';
+    button.className = 'kalotyp-chip kalotyp-frame-thumb';
     button.dataset.presetId = preset.id;
     button.setAttribute('role', 'radio');
     button.setAttribute('aria-checked', 'false');
@@ -257,14 +257,7 @@ function buildFrameStrip(options: FrameStripOptions): FrameStrip {
     canvas.classList.add('kalotyp-frame-thumb-canvas');
     thumbWrap.appendChild(canvas);
 
-    const activeBadge = document.createElement('span');
-    activeBadge.className = 'kalotyp-frame-thumb-check';
-    activeBadge.setAttribute('aria-hidden', 'true');
-    activeBadge.innerHTML = '✓';
-    thumbWrap.appendChild(activeBadge);
-
     const labelEl = document.createElement('span');
-    labelEl.className = 'kalotyp-frame-thumb-label';
     labelEl.textContent = label;
 
     button.appendChild(thumbWrap);
@@ -306,23 +299,23 @@ function buildColourRow(options: ColourRowOptions): ColourRow {
 
   const label = document.createElement('span');
   label.className = 'kalotyp-frame-color-label';
-  label.textContent = 'Colour';
+  label.textContent = 'Color';
 
   const colorInput = document.createElement('input');
   colorInput.type = 'color';
-  colorInput.className = 'kalotyp-frame-color';
+  colorInput.className = 'kalotyp-color kalotyp-frame-color';
   colorInput.value = normaliseColorForInput(options.initialColor);
-  colorInput.setAttribute('aria-label', 'Frame colour (visual picker)');
+  colorInput.setAttribute('aria-label', 'Frame color (visual picker)');
   colorInput.addEventListener('change', () => options.onColorChange(colorInput.value));
 
   const hexInput = document.createElement('input');
   hexInput.type = 'text';
-  hexInput.className = 'kalotyp-frame-hex';
+  hexInput.className = 'kalotyp-input kalotyp-hex kalotyp-frame-hex';
   hexInput.value = normaliseColorForInput(options.initialColor);
   hexInput.maxLength = 7;
   hexInput.spellcheck = false;
   hexInput.autocomplete = 'off';
-  hexInput.setAttribute('aria-label', 'Frame colour hex code');
+  hexInput.setAttribute('aria-label', 'Frame color hex code');
   hexInput.setAttribute('placeholder', '#000000');
   hexInput.addEventListener('change', () => {
     const value = hexInput.value.trim();
@@ -335,26 +328,13 @@ function buildColourRow(options: ColourRowOptions): ColourRow {
     }
   });
 
-  // Helper text that explains the disabled state under the None
-  // preset (Phase 6.6 polish). Hidden when colour customisation is
-  // available. `aria-live` so screen-reader users hear the
-  // explanation when they switch presets.
-  const hint = document.createElement('span');
-  hint.className = 'kalotyp-frame-color-hint';
-  hint.textContent = 'Pick a frame preset to choose a colour.';
-  hint.setAttribute('aria-live', 'polite');
-
   container.appendChild(label);
   container.appendChild(colorInput);
   container.appendChild(hexInput);
-  container.appendChild(hint);
 
-  // None doesn't accept colour customisation; disable the inputs to
-  // avoid the user wasting time on a control that has no effect.
+  // No frame, no colour.
   function setEnabled(enabled: boolean): void {
-    colorInput.disabled = !enabled;
-    hexInput.disabled = !enabled;
-    hint.hidden = enabled;
+    container.hidden = !enabled;
   }
   function setColor(color: string): void {
     const target = normaliseColorForInput(color);
@@ -368,7 +348,7 @@ function buildColourRow(options: ColourRowOptions): ColourRow {
 
 /**
  * Render a small preview canvas of the source under a given frame
- * preset. The thumbnails fit inside an 80×60 box (matching the filter
+ * preset. The thumbnails fit inside a 48×32 box (matching the filter
  * strip's max), and the source is downscaled to fit. The bake we
  * use here is the same path the chain uses on Save — `bakeFrame` is
  * synchronous-shaped (Promise-returning but resolves immediately),
@@ -377,7 +357,7 @@ function buildColourRow(options: ColourRowOptions): ColourRow {
  *
  * For Polaroid the bake output is larger than the input, so the
  * thumbnail's aspect ratio differs from the other presets. We
- * re-letterbox the polaroid output into the same 80×60 box so the
+ * re-letterbox the polaroid output into the same box so the
  * strip's row height stays consistent.
  */
 function renderFrameThumbnail(
@@ -385,7 +365,7 @@ function renderFrameThumbnail(
   source: SourceImage,
   color: string,
 ): HTMLCanvasElement {
-  const max = { width: 80, height: 60 };
+  const max = { width: 48, height: 32 };
   const out = frameOutputSize(preset.id, source.width, source.height);
   const ratio = Math.min(max.width / out.width, max.height / out.height);
   const w = Math.max(1, Math.floor(out.width * ratio));

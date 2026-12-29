@@ -1,4 +1,5 @@
 @import "./base.css";
+@import "./controls.css";
 @import "./crop.css";
 @import "./transform.css";
 @import "./annotate.css";
@@ -9,6 +10,5 @@
 @import "./sticker.css";
 @import "./sticker-emoji-picker.css";
 @import "./output.css";
-@import "./preferences.css";
 @import "./cheatsheet.css";
 @import "./mobile.css";

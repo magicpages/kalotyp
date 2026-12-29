@@ -26,9 +26,11 @@ test('keyboard-only: open → crop → rotate → annotate → finetune → save
   // Focus lands on the editor host or a descendant (dialog root).
   await expect(page.locator('.pintura-editor:focus, .pintura-editor :focus')).toHaveCount(1);
 
-  // ----- Crop: type a 600x400 rect. -----
+  // ----- Crop: unfold the number fields, type a 600x400 rect. -----
   // Focusing the input directly mirrors a screen-reader user's
   // form-field quick-key path and avoids counting Tabs.
+  await page.locator('.kalotyp-crop-panel .kalotyp-numbers-button').focus();
+  await page.keyboard.press('Enter');
   await page.locator('.kalotyp-crop-dims-input[aria-label="Width (pixels)"]').focus();
   await page.keyboard.press('Control+A');
   await page.keyboard.type('600');
@@ -61,7 +63,9 @@ test('keyboard-only: open → crop → rotate → annotate → finetune → save
   await expect(page.locator(':focus')).toHaveAttribute('data-utility-id', 'annotate');
   await expect(page.locator('.kalotyp-annotate-panel')).toBeVisible();
 
-  // Set a colour via the hex input (keyboard-accessible alternative).
+  // Pick a tool, then set a colour via the hex input (keyboard-accessible alternative).
+  await page.locator('.kalotyp-annotate-tool[data-tool="rect"]').focus();
+  await page.keyboard.press('Enter');
   await page.locator('.kalotyp-annotate-hex').focus();
   await page.keyboard.press('Control+A');
   await page.keyboard.type('#ff3300');
@@ -113,7 +117,9 @@ test('keyboard-only: open → crop → rotate → annotate → finetune → save
   await page.keyboard.press('ArrowLeft'); // back to finetune
   await expect(page.locator(':focus')).toHaveAttribute('data-utility-id', 'finetune');
   await expect(page.locator('.kalotyp-finetune-panel')).toBeVisible();
-  // Set saturation via the typed-number row alongside the slider.
+  // Pick saturation, then type its value next to the slider.
+  await page.locator('.kalotyp-finetune-pick[data-adjustment="saturation"]').focus();
+  await page.keyboard.press('Enter');
   await page.locator('.kalotyp-finetune-input[aria-label="Saturation value"]').focus();
   await page.keyboard.press('Control+A');
   await page.keyboard.type('25');

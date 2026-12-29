@@ -10,8 +10,8 @@ import {
  * the thumbnail honestly previews the saved result (modulo source→thumbnail resampling).
  */
 
-export const THUMBNAIL_MAX_WIDTH = 80;
-export const THUMBNAIL_MAX_HEIGHT = 60;
+export const THUMBNAIL_MAX_WIDTH = 48;
+export const THUMBNAIL_MAX_HEIGHT = 32;
 
 export interface ThumbnailDims {
   readonly width: number;

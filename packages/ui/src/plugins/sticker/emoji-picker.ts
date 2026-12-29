@@ -12,6 +12,7 @@
  * the panel) so showing it never reflows the stage.
  */
 
+import { onEscape } from '../../dom/escape.js';
 import { icon } from '../../icons.js';
 import { EMOJI_GROUPS, type EmojiEntry } from './emoji-data.js';
 
@@ -244,14 +245,11 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
   }
 
   const onSearchInput = (): void => runSearch(searchInput.value);
-  // Esc closes the picker only. Stopping propagation keeps it from reaching
-  // the editor's document-level Esc-to-close handler.
-  const onRootKeyDown = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
+  const stopEscape = onEscape(() => {
+    if (!open) return false;
     options.onClose();
-  };
+    return true;
+  });
   // Keep the wheel inside the picker: the grid scrolls natively, but the event
   // must not reach the editor's stage zoom handler (which would zoom the image
   // instead). The stage listener is in the bubble phase, so stopping
@@ -259,7 +257,6 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
   const onWheel = (event: WheelEvent): void => event.stopPropagation();
   searchInput.addEventListener('input', onSearchInput);
   grid.addEventListener('keydown', onGridKeyDown);
-  root.addEventListener('keydown', onRootKeyDown);
   root.addEventListener('wheel', onWheel);
 
   setActiveGroup(0);
@@ -288,7 +285,7 @@ export function buildEmojiPicker(options: EmojiPickerOptions): EmojiPickerHandle
     destroy(): void {
       searchInput.removeEventListener('input', onSearchInput);
       grid.removeEventListener('keydown', onGridKeyDown);
-      root.removeEventListener('keydown', onRootKeyDown);
+      stopEscape();
       root.removeEventListener('wheel', onWheel);
       root.remove();
     },

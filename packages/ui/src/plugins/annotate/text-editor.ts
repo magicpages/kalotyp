@@ -31,6 +31,7 @@ import {
   type TextShape,
   type Viewport,
 } from '@magicpages/kalotyp-core';
+import { onEscape } from '../../dom/escape.js';
 
 export interface TextEditorOptions {
   readonly host: HTMLDivElement;
@@ -94,14 +95,6 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
       event.preventDefault();
       event.stopPropagation();
       options.onCommit();
-      return;
-    }
-    if (event.key === 'Escape') {
-      // Stop propagation so the editor-level Esc-to-close handler
-      // doesn't fire while the user is actively editing text.
-      event.preventDefault();
-      event.stopPropagation();
-      options.onCancel();
     }
   };
 
@@ -121,8 +114,20 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
     options.onCommit();
   };
 
+  let openedAt = 0;
+  function placeCaretAtEnd(): void {
+    editor.focus();
+    editor.setSelectionRange(editor.value.length, editor.value.length);
+  }
+  // The first click of a double-click can open the editor. The second one then
+  // marks a word, and typing would replace it.
+  editor.addEventListener('dblclick', () => {
+    if (performance.now() - openedAt < 500) placeCaretAtEnd();
+  });
+
   editor.addEventListener('input', onInput);
   editor.addEventListener('keydown', onKeyDown);
+  let stopEscape = (): void => {};
   document.addEventListener('pointerdown', onPointerDownOutside, true);
 
   /**
@@ -154,12 +159,20 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
       editor.style.display = '';
       editor.value = shape.text;
       applyStyles(shape, viewport);
-      // Defer focus so the layout pass settles first. Without this, Safari
-      // occasionally focuses but doesn't place the caret.
+      openedAt = performance.now();
+      // Registered per session: the newest handler goes first, so an open text
+      // gets Escape before the selection under it.
+      stopEscape();
+      stopEscape = onEscape(() => {
+        options.onCancel();
+        return true;
+      });
+      // Focus right away: phones only open their keyboard during the tap itself.
+      placeCaretAtEnd();
+      // And again when the layout has settled: the press that opened the editor
+      // can still take the focus away, and Safari may not place the caret.
       requestAnimationFrame(() => {
-        editor.focus();
-        const end = editor.value.length;
-        editor.setSelectionRange(end, end);
+        if (activeShape !== null) placeCaretAtEnd();
       });
       // `source` is part of the API surface so the caller can pass it through
       // unconditionally; the position math doesn't need it today but a future
@@ -175,12 +188,14 @@ export function buildTextEditor(options: TextEditorOptions): TextEditorHandle {
     },
     close(): void {
       activeShape = null;
+      stopEscape();
       editor.style.display = 'none';
       editor.blur();
     },
     destroy(): void {
       editor.removeEventListener('input', onInput);
       editor.removeEventListener('keydown', onKeyDown);
+      stopEscape();
       document.removeEventListener('pointerdown', onPointerDownOutside, true);
       editor.remove();
     },

@@ -1,8 +1,10 @@
 import type { UtilityId } from '@magicpages/kalotyp-core';
+import { type IconName, icon } from '../icons.js';
 
 export interface UtilityNavEntry {
   readonly id: UtilityId;
   readonly label: string;
+  readonly icon: IconName;
 }
 
 export interface UtilityNavElements {
@@ -38,7 +40,8 @@ export function buildUtilityNav(
     button.setAttribute('aria-selected', entry.id === initialActive ? 'true' : 'false');
     button.setAttribute('aria-controls', options.panelId);
     button.tabIndex = entry.id === initialActive ? 0 : -1;
-    button.textContent = entry.label;
+    button.innerHTML = icon(entry.icon);
+    button.append(entry.label);
     button.addEventListener('click', () => onSelect(entry.id));
     container.appendChild(button);
     buttons.set(entry.id, button);

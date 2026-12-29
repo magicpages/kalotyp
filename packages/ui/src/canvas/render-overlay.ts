@@ -39,12 +39,10 @@ export function renderOverlayCanvas(
 
   // Mask is scoped to the image's display rect, not the whole stage — the editor mat
   // outside the image stays clean.
-  ctx.save();
   ctx.fillStyle = MASK_FILL;
   ctx.fillRect(imageRect.x, imageRect.y, imageRect.width, imageRect.height);
-  ctx.globalCompositeOperation = 'destination-out';
-  ctx.fillRect(display.x, display.y, display.width, display.height);
-  ctx.restore();
+  // Clear it completely inside the crop: what you keep should look like the result.
+  ctx.clearRect(display.x, display.y, display.width, display.height);
 
   const x = display.x + 0.5;
   const y = display.y + 0.5;

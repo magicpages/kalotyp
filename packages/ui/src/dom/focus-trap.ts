@@ -40,10 +40,11 @@ export function installFocusTrap(options: InstallFocusTrapOptions): FocusTrapHan
       : null;
 
   function getFocusable(): HTMLElement[] {
-    // No offsetParent/visibility filtering: the selector handles `disabled`, jsdom
-    // reports `offsetParent === null` for every element regardless of layout, and
-    // we never display-hide focusable controls mid-interaction.
-    return Array.from(host.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+    // Controls that don't apply are hidden, and a hidden one can't be the end of
+    // the loop. jsdom and older Safari don't have `checkVisibility`.
+    return Array.from(host.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+      (element) => typeof element.checkVisibility !== 'function' || element.checkVisibility(),
+    );
   }
 
   // rAF so the DOM is laid out before focus — initial tabIndex may have been set in this same tick.

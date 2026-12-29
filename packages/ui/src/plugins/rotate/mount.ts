@@ -14,6 +14,7 @@ import {
   type ViewportController,
 } from '@magicpages/kalotyp-core';
 import { buildPreviewCanvas, paintPreview, STAGE_PADDING_PX } from '../../canvas/preview-canvas.js';
+import { type IconName, icon } from '../../icons.js';
 
 export interface MountRotateOptions {
   readonly stageHost: HTMLElement;
@@ -198,10 +199,10 @@ function buildRotatePanel(options: RotatePanelOptions): RotatePanel {
 
   const ccwButton = makeQuarterButton(
     'Rotate 90° counter-clockwise',
-    '↺',
+    'rotateBack',
     options.onCounterClockwise,
   );
-  const cwButton = makeQuarterButton('Rotate 90° clockwise', '↻', options.onClockwise);
+  const cwButton = makeQuarterButton('Rotate 90° clockwise', 'rotate', options.onClockwise);
 
   const angleSliderLabel = document.createElement('label');
   angleSliderLabel.className = 'kalotyp-rotate-slider-label';
@@ -209,7 +210,7 @@ function buildRotatePanel(options: RotatePanelOptions): RotatePanel {
 
   const angleSlider = document.createElement('input');
   angleSlider.type = 'range';
-  angleSlider.className = 'kalotyp-rotate-slider';
+  angleSlider.className = 'kalotyp-slider kalotyp-rotate-slider';
   angleSlider.min = String(FREE_ANGLE_MIN);
   angleSlider.max = String(FREE_ANGLE_MAX);
   angleSlider.step = String(FREE_ANGLE_STEP);
@@ -220,7 +221,7 @@ function buildRotatePanel(options: RotatePanelOptions): RotatePanel {
 
   const angleInput = document.createElement('input');
   angleInput.type = 'number';
-  angleInput.className = 'kalotyp-rotate-input';
+  angleInput.className = 'kalotyp-input kalotyp-rotate-input';
   angleInput.min = String(FREE_ANGLE_MIN);
   angleInput.max = String(FREE_ANGLE_MAX);
   angleInput.step = String(FREE_ANGLE_STEP);
@@ -241,7 +242,7 @@ function buildRotatePanel(options: RotatePanelOptions): RotatePanel {
 
   const resetButton = document.createElement('button');
   resetButton.type = 'button';
-  resetButton.className = 'kalotyp-rotate-reset';
+  resetButton.className = 'kalotyp-chip kalotyp-rotate-reset';
   resetButton.textContent = 'Reset';
   resetButton.addEventListener('click', options.onAngleReset);
 
@@ -277,13 +278,17 @@ function formatAngleValue(value: number): string {
 
 function noop(): void {}
 
-function makeQuarterButton(label: string, glyph: string, onClick: () => void): HTMLButtonElement {
+function makeQuarterButton(
+  label: string,
+  iconName: IconName,
+  onClick: () => void,
+): HTMLButtonElement {
   const button = document.createElement('button');
   button.type = 'button';
-  button.className = 'kalotyp-quarter-button';
+  button.className = 'kalotyp-chip kalotyp-quarter-button';
   button.setAttribute('aria-label', label);
   button.title = label;
-  button.textContent = glyph;
+  button.innerHTML = icon(iconName);
   button.addEventListener('click', onClick);
   return button;
 }

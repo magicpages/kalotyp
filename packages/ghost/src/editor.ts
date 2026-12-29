@@ -9,12 +9,10 @@ import {
   type EncodeOptions,
   EventBus,
   encodeSourceImage,
-  FILTER_PRESETS,
   type FinetuneState,
   type FlipState,
   type FramePresetId,
   type FrameState,
-  findActivePreset,
   History,
   isFinetuneNoOp,
   isFlipNoOp,
@@ -52,6 +50,7 @@ import {
   createResizePlugin,
   createRotatePlugin,
   createStickerPlugin,
+  DEFAULT_PREFERENCES,
   type FocusTrapHandle,
   getSiteScope,
   icon,
@@ -62,8 +61,6 @@ import {
   type OutputPopoverHandle,
   openCheatsheet,
   openOutputPopover,
-  openPreferencesModal,
-  type PreferencesModalHandle,
   savePreferences,
   setActiveUtilityButton,
   type UtilityNavElements,
@@ -134,16 +131,16 @@ const defaultDependencies: EditorDependencies = {
 };
 
 const NAV_ORDER: readonly UtilityNavEntry[] = [
-  { id: 'crop', label: 'Crop' },
-  { id: 'rotate', label: 'Rotate' },
-  { id: 'flip', label: 'Flip' },
-  { id: 'filter', label: 'Filter' },
-  { id: 'finetune', label: 'Finetune' },
-  { id: 'annotate', label: 'Annotate' },
-  { id: 'sticker', label: 'Sticker' },
-  { id: 'redact', label: 'Redact' },
-  { id: 'resize', label: 'Resize' },
-  { id: 'frame', label: 'Frame' },
+  { id: 'crop', label: 'Crop', icon: 'crop' },
+  { id: 'rotate', label: 'Rotate', icon: 'rotate' },
+  { id: 'flip', label: 'Flip', icon: 'flipHorizontal' },
+  { id: 'filter', label: 'Filter', icon: 'filter' },
+  { id: 'finetune', label: 'Finetune', icon: 'adjust' },
+  { id: 'annotate', label: 'Annotate', icon: 'annotate' },
+  { id: 'sticker', label: 'Sticker', icon: 'sticker' },
+  { id: 'redact', label: 'Redact', icon: 'redact' },
+  { id: 'resize', label: 'Resize', icon: 'resize' },
+  { id: 'frame', label: 'Frame', icon: 'frame' },
 ];
 
 /** Past these, browsers hand out blank canvases instead of an error. */
@@ -213,7 +210,6 @@ export function openDefaultEditor(
     });
   });
   let outputPopover: OutputPopoverHandle | null = null;
-  let preferencesModal: PreferencesModalHandle | null = null;
   let cheatsheet: CheatsheetHandle | null = null;
 
   const session: SessionState = {
@@ -235,13 +231,10 @@ export function openDefaultEditor(
       void handleExport();
     },
     onCloseClick: () => {
-      attemptClose();
+      requestClose();
     },
     onOutputSettingsClick: () => {
       toggleOutputPopover();
-    },
-    onPrefsClick: () => {
-      togglePreferencesModal();
     },
   });
 
@@ -263,7 +256,7 @@ export function openDefaultEditor(
   });
   historyControls.undoButton.disabled = true;
   historyControls.redoButton.disabled = true;
-  shell.modal.appendChild(historyControls.container);
+  shell.historySlot.appendChild(historyControls.container);
 
   shell.exportButton.disabled = true;
   showStatus(shell.stage, 'Loading image…', session);
@@ -327,9 +320,10 @@ export function openDefaultEditor(
 
   function requestClose(): void {
     if (destroyed) return;
-    const hasChanges = session.history?.canUndo() ?? false;
+    // Not `history.canUndo()`: looking at another tab is an undo step too.
+    const hasChanges = session.committedChain.length > 0 || activeHasCommittableState();
     if (hasChanges) {
-      const confirmed = window.confirm('You have unsaved changes. Discard them and close?');
+      const confirmed = window.confirm('Close without saving your changes?');
       if (!confirmed) return;
     }
     attemptClose();
@@ -522,10 +516,18 @@ export function openDefaultEditor(
       host: shell.editor,
       anchor: shell.outputSettingsButton,
       store: outputStore,
-      canSave: () => !exporting && !shell.exportButton.disabled,
-      onSaveAndClose: () => {
-        outputPopover?.close();
-        void handleExport();
+      preferences: {
+        get: () => preferences,
+        update: applyPrefsPatch,
+        reset: () => {
+          preferences = { ...DEFAULT_PREFERENCES };
+          outputStore.set({
+            mimeChoice: preferences.outputMimeChoice,
+            quality: preferences.outputQuality,
+            stripMetadata: preferences.outputStripMetadata,
+          });
+          schedulePrefsSave();
+        },
       },
       onClose: () => {
         outputPopover = null;
@@ -542,29 +544,6 @@ export function openDefaultEditor(
       host: shell.editor,
       onClose: () => {
         cheatsheet = null;
-      },
-    });
-  }
-
-  function togglePreferencesModal(): void {
-    if (preferencesModal) {
-      preferencesModal.close();
-      return;
-    }
-    preferencesModal = openPreferencesModal({
-      host: shell.editor,
-      initial: preferences,
-      onChange: (next) => {
-        preferences = next;
-        outputStore.set({
-          mimeChoice: next.outputMimeChoice,
-          quality: next.outputQuality,
-          stripMetadata: next.outputStripMetadata,
-        });
-        schedulePrefsSave();
-      },
-      onClose: () => {
-        preferencesModal = null;
       },
     });
   }
@@ -636,8 +615,6 @@ export function openDefaultEditor(
     destroyed = true;
     outputPopover?.close();
     outputPopover = null;
-    preferencesModal?.close();
-    preferencesModal = null;
     cheatsheet?.close();
     cheatsheet = null;
     if (prefsSaveTimer !== undefined) {
@@ -992,67 +969,17 @@ function seedPluginsFromPreferences(
   preferences: KalotypPreferences,
   applyPrefsPatch: (patch: Partial<KalotypPreferences>) => void,
 ): void {
-  if (preferences.rememberAnnotationStyle) {
-    const slot = session.slots.get('annotate');
-    if (slot) {
-      const annotateStore = slot.store as Store<AnnotateState>;
-      annotateStore.update((current) => ({
-        ...current,
-        currentStyle: {
-          ...current.currentStyle,
-          color: preferences.lastAnnotationColor,
-          strokeWidth: preferences.lastAnnotationStrokeWidth,
-        },
-      }));
-      annotateStore.subscribe((state) => {
-        applyPrefsPatch({
-          lastAnnotationColor: state.currentStyle.color,
-          lastAnnotationStrokeWidth: state.currentStyle.strokeWidth,
-        });
-      });
-    }
-  }
-
-  if (preferences.rememberFilter && preferences.lastFilterPresetId !== null) {
-    // Filter shares the finetune slot's store. Setting finetune state
-    // makes the filter strip pick up the active preset via
-    // `findActivePreset` on its next paint.
-    const finetuneSlot = session.slots.get('finetune');
-    const preset = FILTER_PRESETS.find((p) => p.id === preferences.lastFilterPresetId);
-    if (finetuneSlot && preset) {
-      const finetuneStore = finetuneSlot.store as Store<FinetuneState>;
-      finetuneStore.update(() => preset.state);
-    }
-  }
-  if (preferences.rememberFilter) {
-    const finetuneSlot = session.slots.get('finetune');
-    if (finetuneSlot) {
-      const finetuneStore = finetuneSlot.store as Store<FinetuneState>;
-      finetuneStore.subscribe((state) => {
-        const active = findActivePreset(state);
-        applyPrefsPatch({ lastFilterPresetId: active?.id ?? null });
-      });
-    }
-  }
-
-  if (preferences.rememberFrame) {
-    const slot = session.slots.get('frame');
-    if (slot) {
-      const frameStore = slot.store as Store<FrameState>;
-      if (preferences.lastFramePresetId) {
-        frameStore.update(() => ({
-          presetId: preferences.lastFramePresetId as FrameState['presetId'],
-          color: preferences.lastFrameColor,
-        }));
-      }
-      frameStore.subscribe((state) => {
-        applyPrefsPatch({
-          lastFramePresetId: state.presetId,
-          lastFrameColor: state.color,
-        });
-      });
-    }
-  }
+  if (!preferences.rememberAnnotationColor) return;
+  const slot = session.slots.get('annotate');
+  if (!slot) return;
+  const annotateStore = slot.store as Store<AnnotateState>;
+  annotateStore.update((current) => ({
+    ...current,
+    currentStyle: { ...current.currentStyle, color: preferences.lastAnnotationColor },
+  }));
+  annotateStore.subscribe((state) => {
+    applyPrefsPatch({ lastAnnotationColor: state.currentStyle.color });
+  });
 }
 
 function resolveFrameLabels(

@@ -23,7 +23,7 @@ It works on feature images, on images inside your posts, and on most other place
 
 ### Point something out
 
-Add text, arrows, boxes, circles, highlights or a freehand scribble. You can move and change them until you save.
+Add text, arrows, boxes, circles, highlights or a freehand scribble. You can move and change them until you switch to another tool, and undo always works.
 
 ![White text and an arrow pointing at a mountain peak](docs/images/annotate.webp)
 

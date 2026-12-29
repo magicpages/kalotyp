@@ -1,4 +1,5 @@
 import './styles/base.css';
+import './styles/controls.css';
 import './styles/crop.css';
 import './styles/transform.css';
 import './styles/annotate.css';
@@ -9,7 +10,6 @@ import './styles/frame.css';
 import './styles/sticker.css';
 import './styles/sticker-emoji-picker.css';
 import './styles/output.css';
-import './styles/preferences.css';
 import './styles/cheatsheet.css';
 import './styles/mobile.css';
 
@@ -99,11 +99,6 @@ export type { MountStickerHandle, MountStickerOptions } from './plugins/sticker/
 export { mountStickerUtility } from './plugins/sticker/mount.js';
 export type { StickerPluginOptions } from './plugins/sticker/plugin.js';
 export { createStickerPlugin } from './plugins/sticker/plugin.js';
-export {
-  type OpenPreferencesModalOptions,
-  openPreferencesModal,
-  type PreferencesModalHandle,
-} from './preferences/modal.js';
 export {
   DEFAULT_PREFERENCES,
   getSiteScope,

@@ -10,9 +10,8 @@ import {
  * Position corner anchors, edge handles, and body hit-area to match the crop rect.
  *
  * Corner buttons aren't positioned directly: they live inside an anchor that sits at the
- * corner point, and host CSS (Ghost's `pintura.css` or our `crop.css`) shifts the button
- * by `-20px` so its 20×20 bracket pseudo-element aligns with the corner. Edges are inset
- * by 12px on each end so they don't overlap the corner brackets.
+ * corner point, and crop.css places the bracket on the inside of that corner. Edges are
+ * inset by 12px on each end so they don't overlap the corner brackets.
  */
 export interface PositionHandlesInput {
   readonly cropRectImage: Rect;
@@ -23,6 +22,8 @@ export interface PositionHandlesInput {
 }
 
 const CORNER_INSET = 12;
+const BRACKET_MAX = 24;
+const BRACKET_MIN = 8;
 
 export function positionHandles(input: PositionHandlesInput): void {
   const display = rectImageToDisplay(input.cropRectImage, input.viewport);
@@ -37,6 +38,19 @@ export function positionHandles(input: PositionHandlesInput): void {
   setAnchor(cornerAnchors.tr, display.x + display.width, display.y);
   setAnchor(cornerAnchors.bl, display.x, display.y + display.height);
   setAnchor(cornerAnchors.br, display.x + display.width, display.y + display.height);
+
+  // The brackets sit inside the crop, so they shrink with it: a small crop still
+  // has a middle to move it by.
+  const bracket = Math.min(display.width, display.height) / 3;
+  for (const anchor of Object.values(cornerAnchors)) {
+    anchor.style.setProperty(
+      '--kalotyp-bracket',
+      `${Math.round(Math.min(BRACKET_MAX, Math.max(BRACKET_MIN, bracket)))}px`,
+    );
+    // Room for a finger on the inside as well, once the crop is large enough: at
+    // the edge of the stage, part of the outside is cut off.
+    anchor.style.setProperty('--kalotyp-bracket-reach', bracket >= 40 ? '8px' : '0px');
+  }
 
   const horizontalLength = Math.max(0, display.width - CORNER_INSET * 2);
   const verticalLength = Math.max(0, display.height - CORNER_INSET * 2);

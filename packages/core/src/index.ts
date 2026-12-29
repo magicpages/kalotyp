@@ -131,6 +131,7 @@ export {
   HIGHLIGHT_DEFAULT_COLOR,
   HIGHLIGHT_DEFAULT_STROKE,
   type HighlightShape,
+  highlightStrokeFor,
   initialAnnotateState,
   isKeyboardPlaceableKind,
   KEYBOARD_PLACEABLE_KINDS,

@@ -50,6 +50,7 @@ function build(
     onAlignChange: (a) => events.align?.push(a),
     onDeleteSelected: () => events.delete?.push(true),
     onInsertAtCenter: () => events.insert?.push(true),
+    onBack: () => {},
   });
   return { panel, events };
 }
@@ -98,7 +99,7 @@ describe('annotate panel — keyboard placement Insert button', () => {
     const { panel } = build('rect');
     const insert = panel.insertButton;
     expect(insert).toBeTruthy();
-    expect(insert.getAttribute('aria-label')).toBe('Insert annotation at image centre');
+    expect(insert.getAttribute('aria-label')).toBe('Insert annotation at image center');
     expect(insert.disabled).toBe(false);
   });
 
@@ -156,20 +157,20 @@ describe('annotate panel — keyboard placement Insert button', () => {
       onAlignChange: () => {},
       onDeleteSelected: () => {},
       onInsertAtCenter: () => {},
+      onBack: () => {},
     });
     expect(panel.container.contains(coordInputs)).toBe(true);
-    // Slot lives below the style row so a keyboard user reaches it
-    // via natural Tab order after the colour / stroke / delete /
-    // insert controls.
-    const lastChild = panel.container.lastElementChild;
-    expect(lastChild).toBe(coordInputs);
+    // Folded away until someone asks for exact numbers, or Insert needs them.
+    expect(coordInputs.closest('[hidden]')).not.toBeNull();
+    panel.showNumbers();
+    expect(coordInputs.closest('[hidden]')).toBeNull();
   });
 });
 
 describe('annotate panel — emoji/sticker selection mode', () => {
   it('emoji mode hides the colour, stroke, and text controls', () => {
     const { panel } = build('select');
-    panel.setControlsMode({ text: false, emoji: true });
+    panel.setControlsMode({ editing: true, text: false, emoji: true });
     const swatches = panel.container.querySelector<HTMLElement>('.kalotyp-annotate-swatches');
     const strokeWrap = panel.container.querySelector<HTMLElement>('.kalotyp-annotate-stroke-wrap');
     const textRow = panel.container.querySelector<HTMLElement>('.kalotyp-annotate-text-row');
@@ -181,8 +182,8 @@ describe('annotate panel — emoji/sticker selection mode', () => {
 
   it('shape mode restores the colour + stroke controls', () => {
     const { panel } = build('rect');
-    panel.setControlsMode({ text: false, emoji: true });
-    panel.setControlsMode({ text: false, emoji: false });
+    panel.setControlsMode({ editing: true, text: false, emoji: true });
+    panel.setControlsMode({ editing: true, text: false, emoji: false });
     const swatches = panel.container.querySelector<HTMLElement>('.kalotyp-annotate-swatches');
     const strokeWrap = panel.container.querySelector<HTMLElement>('.kalotyp-annotate-stroke-wrap');
     expect(swatches?.style.display).not.toBe('none');

@@ -65,14 +65,14 @@ describe('redact panel', () => {
     expect(calls.onSelectMode).toHaveBeenCalledWith('solid');
   });
 
-  it('disables the colour inputs when the active mode is not "solid"', () => {
+  it('only shows the colour inputs for Solid fill', () => {
     const { panel } = makePanel({ initialMode: 'pixelate' });
     document.body.appendChild(panel.container);
-    expect(panel.colorInput.disabled).toBe(true);
-    expect(panel.hexInput.disabled).toBe(true);
+    expect(panel.colorInput.closest('[hidden]')).not.toBeNull();
+    expect(panel.hexInput.closest('[hidden]')).not.toBeNull();
     panel.setActiveMode('solid');
-    expect(panel.colorInput.disabled).toBe(false);
-    expect(panel.hexInput.disabled).toBe(false);
+    expect(panel.colorInput.closest('[hidden]')).toBeNull();
+    expect(panel.hexInput.closest('[hidden]')).toBeNull();
   });
 
   it('typing a valid hex into the hex input commits and normalises the colour', () => {

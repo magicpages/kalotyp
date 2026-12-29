@@ -11,6 +11,7 @@ import {
   ViewportController,
 } from '@magicpages/kalotyp-core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { STAGE_PADDING_PX } from '../../canvas/stage-padding.js';
 import { mountCropUtility } from './mount.js';
 
 // jsdom lacks ResizeObserver and pointer-capture; stub both.
@@ -36,7 +37,6 @@ const SOURCE = {
 } as const;
 
 const STAGE_BOUNDS = { width: 1280, height: 800 };
-const STAGE_PADDING = 32;
 
 function withStubbedBoundingRect<T>(width: number, height: number, body: () => T): T {
   // jsdom returns 0x0 from getBoundingClientRect by default — patch it for this scope.
@@ -131,7 +131,7 @@ describe('crop plugin under viewport zoom', () => {
         // 100px-right drag at the body's visible center; image-space delta should be 100 / scale.
         const initialRect = store.get().rect;
         const v = controller.computeViewport(
-          { width: STAGE_BOUNDS.width, height: STAGE_BOUNDS.height, padding: STAGE_PADDING },
+          { width: STAGE_BOUNDS.width, height: STAGE_BOUNDS.height, padding: STAGE_PADDING_PX },
           { width: SOURCE.width, height: SOURCE.height },
         );
         const visibleCenter = pointImageToDisplay(
@@ -160,7 +160,7 @@ describe('crop plugin under viewport zoom', () => {
       const stage = {
         width: STAGE_BOUNDS.width,
         height: STAGE_BOUNDS.height,
-        padding: STAGE_PADDING,
+        padding: STAGE_PADDING_PX,
       };
       const image = { width: SOURCE.width, height: SOURCE.height };
       const v05 = computeViewport(stage, image, { zoom: 0.5, panX: 0, panY: 0 });

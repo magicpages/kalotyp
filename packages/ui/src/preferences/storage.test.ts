@@ -69,7 +69,15 @@ describe('loadPreferences / savePreferences', () => {
     const prefs = loadPreferences('site-a');
     expect(prefs.outputMimeChoice).toBe('image/jpeg');
     expect(prefs.outputQuality).toBe(DEFAULT_PREFERENCES.outputQuality);
-    expect(prefs.rememberAnnotationStyle).toBe(DEFAULT_PREFERENCES.rememberAnnotationStyle);
+    expect(prefs.rememberAnnotationColor).toBe(DEFAULT_PREFERENCES.rememberAnnotationColor);
+  });
+
+  it('keeps the choice made before the setting was renamed', () => {
+    localStorage.setItem(
+      'kalotyp:prefs:v1:site-a',
+      JSON.stringify({ rememberAnnotationStyle: false }),
+    );
+    expect(loadPreferences('site-a').rememberAnnotationColor).toBe(false);
   });
 
   it('returns defaults on a corrupt JSON payload', () => {

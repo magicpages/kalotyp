@@ -4,6 +4,7 @@ import {
   addShape,
   createCenteredEmoji,
   createCenteredShape,
+  DEFAULT_STROKE_WIDTH,
   defaultEmojiSize,
   defaultStylePalette,
   deleteShape,
@@ -26,6 +27,7 @@ import {
   selectShape,
   setActiveTool,
   setStyle,
+  TEXT_DEFAULT_FONT_SIZE,
   type TextShape,
   translateShape,
 } from './state.js';
@@ -58,13 +60,23 @@ function makeRect(id: string, x = 100, y = 100, w = 50, h = 30): RectShape {
 }
 
 describe('annotate state', () => {
-  it('initialises with empty shapes, no selection, select tool, default palette', () => {
+  it('initialises with empty shapes, no selection, select tool', () => {
     const state = initialAnnotateState(baseInit);
     expect(state.shapes).toEqual([]);
     expect(state.selectedId).toBeNull();
     expect(state.activeTool).toBe('select');
-    expect(state.currentStyle).toEqual(defaultStylePalette());
     expect(state.imageSize).toEqual(baseInit.imageSize);
+  });
+
+  it('starts with lines and text that are visible on a large photo', () => {
+    const small = initialAnnotateState({ imageSize: { width: 400, height: 300 } }).currentStyle;
+    const photo = initialAnnotateState({ imageSize: { width: 6000, height: 4000 } }).currentStyle;
+    expect([small.strokeWidth, small.fontSize]).toEqual([
+      DEFAULT_STROKE_WIDTH,
+      TEXT_DEFAULT_FONT_SIZE,
+    ]);
+    expect(photo.strokeWidth / 4000).toBeGreaterThan(0.005);
+    expect(photo.fontSize / 4000).toBeGreaterThan(0.05);
   });
 
   it('mintShapeId returns base36 ids and a fresh nextShapeNumber', () => {

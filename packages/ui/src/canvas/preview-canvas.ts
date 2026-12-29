@@ -4,8 +4,7 @@ import {
   type Viewport,
   type ViewportController,
 } from '@magicpages/kalotyp-core';
-
-const STAGE_PADDING_PX = 32;
+import { STAGE_PADDING_PX } from './stage-padding.js';
 
 export interface PreviewCanvas {
   readonly container: HTMLDivElement;

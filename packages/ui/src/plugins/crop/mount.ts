@@ -16,8 +16,10 @@ import {
 import { positionHandles } from '../../canvas/position-handles.js';
 import { renderImageCanvas } from '../../canvas/render-image.js';
 import { renderOverlayCanvas } from '../../canvas/render-overlay.js';
+import { STAGE_PADDING_PX } from '../../canvas/stage-padding.js';
 import { buildPresetRow, setActivePresetButton } from '../../dom/build-preset-row.js';
 import { buildStageElements } from '../../dom/build-stage.js';
+import { buildNumbersToggle } from '../../dom/numbers-toggle.js';
 import { bindCropInteractions } from './interaction.js';
 
 export interface MountCropOptions {
@@ -35,8 +37,6 @@ export interface MountCropOptions {
 export interface MountCropHandle {
   destroy(): void;
 }
-
-const STAGE_PADDING_PX = 32;
 
 /** Mount the crop UI. Expects the store pre-initialised via `initialCropState`. */
 export function mountCropUtility(options: MountCropOptions): MountCropHandle {
@@ -89,7 +89,9 @@ export function mountCropUtility(options: MountCropOptions): MountCropHandle {
       commit();
     },
   });
-  panelContainer.appendChild(dimensions.container);
+  const numbers = buildNumbersToggle(dimensions.container, sizeText(store.get().rect));
+  numbers.button.title = 'Exact size and position';
+  panelContainer.appendChild(numbers.container);
 
   utilHost.appendChild(panelContainer);
 
@@ -158,6 +160,7 @@ export function mountCropUtility(options: MountCropOptions): MountCropHandle {
     syncPresetButtons(next, previous, presets, visiblePresets, presetRow.buttons);
     if (rectsEqual(next.rect, previous.rect)) return;
     dimensions.sync(next.rect);
+    numbers.button.textContent = sizeText(next.rect);
     if (overlayRafScheduled) return;
     overlayRafScheduled = true;
     requestAnimationFrame(() => {
@@ -252,15 +255,14 @@ function makeNumericInput(
   max: number,
 ): { wrapper: HTMLLabelElement; input: HTMLInputElement } {
   const wrapper = document.createElement('label');
-  wrapper.className = 'kalotyp-crop-dims-field';
+  wrapper.className = 'kalotyp-field';
 
   const labelSpan = document.createElement('span');
-  labelSpan.className = 'kalotyp-crop-dims-label';
   labelSpan.textContent = label;
 
   const input = document.createElement('input');
   input.type = 'number';
-  input.className = 'kalotyp-crop-dims-input';
+  input.className = 'kalotyp-input kalotyp-crop-dims-input';
   input.min = String(min);
   input.max = String(max);
   input.step = '1';
@@ -276,6 +278,10 @@ function makeNumericInput(
 export { initialCropState };
 
 function noop(): void {}
+
+function sizeText(rect: Rect): string {
+  return `${Math.round(rect.width)} × ${Math.round(rect.height)} px`;
+}
 
 function rectsEqual(a: Rect, b: Rect): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;

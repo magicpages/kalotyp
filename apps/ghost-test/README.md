@@ -1,48 +1,51 @@
-# Kalotyp E2E harness
+# Testing Kalotyp in a real Ghost
 
-End-to-end tests against a real Ghost instance. The specs install Kalotyp through Ghost's **Settings → Integrations → image-editor** flow, exercise the editor inside an actual post, and verify the integration contract end-to-end.
+These tests start an actual Ghost, install Kalotyp the way you would under **Settings → Integrations**, and edit pictures in a real post. They run in Playwright.
 
-## What's covered
+## Run them
 
-The suite runs Playwright specs against a containerised Ghost and an HTTP server hosting the freshly-built `kalotyp.{js,css}` assets:
+1. Start Ghost in Docker:
 
-- **`contract.spec.ts`** — Kalotyp loads as the configured image editor, mounts `.pintura-editor` with the landscape `data-env` layout, emits a `process` event with a `{ dest: File }` payload, and the modal unmounts on Save.
-- **`transform.spec.ts`** — crop, rotate, flip, and resize round-trip through the chain.
-- **`annotate.spec.ts`** — text / rect / ellipse / arrow / freehand / highlight placement and edit.
-- **`filter.spec.ts`** / **`finetune.spec.ts`** — colour adjustment panels.
-- **`axe.spec.ts`** — `@axe-core/playwright` runs against every panel; zero violations is the gate.
-- **`keyboard-only.spec.ts`** — full keyboard-only walkthrough of the editor; auto-runs on chromium and mobile-chromium projects.
-- **`redact.spec.ts`** — redacted text can't be read in the saved file. Needs no Ghost; runs in CI with the accessibility specs.
-- **`mobile.spec.ts`** / **`zoom.spec.ts`** — touch-emulated gestures, viewport pan/zoom math under landscape and portrait.
+   ```bash
+   pnpm --filter @magicpages/kalotyp-ghost-test ghost:up
+   ```
 
-## Running locally
+2. Open http://localhost:2368/ghost and create the owner account. The tests can't do this for you, but you only have to do it once.
+3. Build Kalotyp:
 
-You need a Ghost admin user already created (Ghost's first-run wizard creates the owner account in the browser; the harness does not automate that).
+   ```bash
+   pnpm --filter @magicpages/kalotyp build
+   ```
 
-```bash
-# 1. Boot Ghost in docker.
-pnpm --filter @magicpages/kalotyp-ghost-test ghost:up
-#    Visit http://localhost:2368 once to complete the first-run wizard.
+4. Run the tests with the account you just created:
 
-# 2. Build the Kalotyp Ghost adapter.
-pnpm --filter @magicpages/kalotyp build
+   ```bash
+   GHOST_ADMIN_EMAIL=you@example.com \
+   GHOST_ADMIN_PASSWORD='<password>' \
+   pnpm --filter @magicpages/kalotyp-ghost-test test
+   ```
 
-# 3. Run the spec (auto-starts http-server for /kalotyp.{js,css}).
-GHOST_ADMIN_EMAIL=you@example.com \
-GHOST_ADMIN_PASSWORD='<password>' \
-pnpm --filter @magicpages/kalotyp-ghost-test test
-```
+If the tests that need Ghost show up as skipped, the email or password is missing.
 
-Spec skip gate: `test.skip(...)` triggers when `GHOST_ADMIN_EMAIL` or `GHOST_ADMIN_PASSWORD` aren't set, so a `pnpm test:e2e` against an unconfigured machine reports skipped instead of failing.
+## Settings
 
-Environment:
+| Variable | What it's for | Default |
+| --- | --- | --- |
+| `GHOST_ADMIN_EMAIL`, `GHOST_ADMIN_PASSWORD` | Your Ghost login | none |
+| `GHOST_BASE_URL` | Where Ghost runs | `http://localhost:2368` |
+| `KALOTYP_JS_URL`, `KALOTYP_CSS_URL` | Where Ghost loads Kalotyp from | `http://localhost:5174/kalotyp.js` and `.css` |
 
-- `GHOST_BASE_URL` — defaults to `http://localhost:2368`
-- `GHOST_ADMIN_EMAIL` / `GHOST_ADMIN_PASSWORD` — admin credentials
-- `KALOTYP_JS_URL` / `KALOTYP_CSS_URL` — defaults to
-  `http://localhost:5174/kalotyp.{js,css}`
+## What the tests cover
 
-## Fixtures
+| File | What it checks |
+| --- | --- |
+| `contract.spec.ts` | Ghost can load the editor, gets the edited file back, and the editor closes after saving |
+| `transform.spec.ts` | Crop, rotate, flip and resize |
+| `annotate.spec.ts` | Placing and editing text, shapes, arrows, drawings and highlights |
+| `filter.spec.ts`, `finetune.spec.ts` | The filter and color adjustment panels |
+| `redact.spec.ts` | Redacted text can't be read in the saved file |
+| `mobile.spec.ts`, `zoom.spec.ts` | Touch gestures, panning and zooming |
+| `axe.spec.ts` | No accessibility violations in any panel |
+| `keyboard-only.spec.ts` | You can use the whole editor without a mouse |
 
-- `tests/fixtures/feature.png` — 256 × 256 PNG with a sky / sand gradient and a centred black square. Small enough to upload quickly; the recognisable square makes visual-diff assertions tractable if we add them.
-- `tests/fixtures/axe-host/` — a static HTML host that mounts Kalotyp outside Ghost so the accessibility spec can run without a Ghost-side setup step.
+The redact, axe and keyboard tests don't need Ghost, so they also run in CI. They use the small page in `tests/fixtures/axe-host/`. The test picture is `tests/fixtures/feature.png`.

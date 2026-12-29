@@ -69,7 +69,7 @@ Prefer to load the files from a CDN, so you don't have to upload them again for 
 
 Editing happens in your browser. The picture only goes to your own Ghost site, when you save. There's no tracking.
 
-Kalotyp removes metadata such as the GPS location when you save. If you'd like to keep it, click the arrow next to **Save and close**. You can pick a different file format and quality there, too.
+Kalotyp removes metadata such as the GPS location when you save. To keep it, click the arrow next to **Save and close**. That works for JPEGs you save as JPEG, as long as you haven't redacted anything. You can pick a different file format and quality there, too.
 
 The one thing it loads from elsewhere is a set of fonts for the text tool. They come from [Bunny Fonts](https://fonts.bunny.net), and only when you open the Annotate tab.
 

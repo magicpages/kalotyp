@@ -920,6 +920,63 @@ describe('openDefaultEditor (Ghost contract)', () => {
     });
   });
 
+  it('waits for a running undo before it saves, so a redacted picture keeps its random name', async () => {
+    const stores: { rotate?: Store<RotateState>; redact?: Store<RedactState> } = {};
+    let bus: EventBus<EditorEvents> | undefined;
+    const base = makeStubDeps();
+    const rotate: UtilityPlugin<RotateState> = {
+      ...base.createRotatePlugin({ panelHost: document.body }),
+      mount: (_host, _ctx, store) => {
+        stores.rotate = store;
+        return { destroy: () => {} };
+      },
+    };
+    const redact: UtilityPlugin<RedactState> = {
+      ...base.createRedactPlugin({ panelHost: document.body }),
+      mount: (_host, ctx, store) => {
+        stores.redact = store;
+        bus = ctx.bus;
+        return { destroy: () => {} };
+      },
+    };
+    let finishReplay: () => void = () => {};
+    const encode = vi.fn(base.encodeSourceImage);
+    const deps = makeStubDeps({
+      createRotatePlugin: () => rotate,
+      createRedactPlugin: () => redact,
+      encodeSourceImage: encode,
+      runUtilityChain: (_links, source) =>
+        new Promise((resolve) => {
+          finishReplay = () => resolve(source);
+        }),
+    });
+    openDefaultEditor({ src: sourceFile, util: 'rotate' }, deps);
+    const tab = (id: string) =>
+      document.querySelector<HTMLButtonElement>(
+        `.kalotyp-util-nav-button[data-utility-id="${id}"]`,
+      );
+    const isOn = (id: string) =>
+      vi.waitFor(() => expect(tab(id)?.getAttribute('aria-selected')).toBe('true'));
+
+    await vi.waitFor(() => expect(stores.rotate).toBeDefined());
+    stores.rotate?.set({ quarterTurns: 1 });
+    tab('redact')?.click();
+    await isOn('redact');
+    await vi.waitFor(() => expect(stores.redact).toBeDefined());
+    const region = { id: 'r_1', x: 0, y: 0, width: 50, height: 50 };
+    stores.redact?.set({ regions: [{ ...region, mode: 'solid', color: '#000000' }] });
+    bus?.emit('commit', { utility: 'redact' });
+    tab('crop')?.click();
+    await isOn('crop');
+
+    document.querySelector<HTMLButtonElement>('.kalotyp-history-undo')?.click();
+    document.querySelector<HTMLButtonElement>('.kalotyp-button-export')?.click();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    finishReplay();
+    await vi.waitFor(() => expect(encode).toHaveBeenCalledOnce());
+    expect(encode.mock.calls[0]?.[1]).toMatchObject({ hideSourceName: true });
+  });
+
   it('keyboard shortcut Ctrl+Z triggers undo', async () => {
     const captured: { store?: Store<RotateState>; bus?: EventBus<EditorEvents> } = {};
     const trackingRotate: UtilityPlugin<RotateState> = {

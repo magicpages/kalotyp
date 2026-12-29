@@ -99,11 +99,16 @@
     height: 24px;
   }
 
+  /* 36px buttons plus 4px each way; the gap keeps undo and redo from overlapping. */
+  .kalotyp-history-controls {
+    gap: 8px;
+  }
+
   .kalotyp-button-close::before,
   .kalotyp-history-button::before {
     content: "";
     position: absolute;
-    inset: -4px -2px;
+    inset: -4px;
   }
 
   .kalotyp-annotate-swatches {

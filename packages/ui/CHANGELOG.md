@@ -1,5 +1,14 @@
 # @magicpages/kalotyp-ui
 
+## 1.0.1
+
+### Patch Changes
+
+- 888278c: A crop with a fixed shape no longer jumps when you drag a corner past the opposite one. When you write Japanese or Chinese, Escape cancels the word you're putting together and leaves the text open.
+- 32f2b98: Close, undo and redo are easier to hit on touch screens. Their touch area is 44 px wide again.
+- Updated dependencies [888278c]
+  - @magicpages/kalotyp-core@1.0.1
+
 ## 1.0.0
 
 ### Major Changes

@@ -55,6 +55,7 @@ import {
   getSiteScope,
   icon,
   installFocusTrap,
+  isEscape,
   type KalotypPreferences,
   loadPreferences,
   mountShell,
@@ -1048,7 +1049,7 @@ function installKeyboardShortcuts(handlers: {
   onCheatsheet: () => void;
 }): () => void {
   const handler = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') {
+    if (isEscape(event)) {
       // Inline editors stop propagation when they want Esc for themselves;
       // if the event reaches us, it's available for the close action.
       event.preventDefault();

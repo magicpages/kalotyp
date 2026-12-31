@@ -119,6 +119,8 @@ test('Escape deselects on a page that stops the key, like Ghost does', async ({ 
   });
   await tool(page, 'redact').click();
   await page.locator('.kalotyp-redact-insert').click();
+  // Insert moves the focus here a frame later.
+  await expect(page.locator('.kalotyp-redact-coords-input').first()).toBeFocused();
   await tool(page, 'redact').focus();
   await expect(page.locator('.kalotyp-redact-delete')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -197,6 +199,29 @@ test('double-clicking a text edits it, dragging it does not', async ({ page }) =
   await page.mouse.dblclick(565, 320);
   await page.keyboard.type(' two');
   await expect(editor).toHaveValue('One two');
+});
+
+test('Escape during a composed word closes neither the text nor the editor', async ({ page }) => {
+  let asked = 0;
+  page.on('dialog', (dialog) => {
+    asked += 1;
+    void dialog.dismiss();
+  });
+  await openEditor(page, { width: 1280, height: 800 });
+  await tool(page, 'annotate').click();
+  await page.locator('.kalotyp-annotate-tool[data-tool="text"]').click();
+  await page.mouse.click(500, 300);
+  await page.keyboard.type('One');
+  const text = page.locator('.kalotyp-annotate-text-editor');
+  for (const composing of [{ isComposing: true }, { keyCode: 229 }]) {
+    await text.evaluate((element, init) => {
+      element.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true, ...init }),
+      );
+    }, composing);
+  }
+  await expect(text).toBeVisible();
+  expect(asked).toBe(0);
 });
 
 test('Escape closes an open text, even after pressing Bold', async ({ page }) => {

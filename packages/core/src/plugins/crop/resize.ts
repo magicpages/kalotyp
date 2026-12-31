@@ -94,7 +94,11 @@ export function resizeRectFromHandle(
     if (handle === 'l' || handle === 'r' || handle === 't' || handle === 'b') {
       return resizeEdgeWithRatio(rect, resized, handle, options.aspectRatio, bounds);
     }
-    resized = applyAspectRatio(resized, options.aspectRatio, anchorFor(handle), bounds);
+    const fixed = {
+      x: handle === 'tl' || handle === 'bl' ? right : left,
+      y: handle === 'tl' || handle === 'tr' ? bottom : top,
+    };
+    resized = applyAspectRatio(resized, options.aspectRatio, cornerAt(resized, fixed), bounds);
   }
 
   return resized;
@@ -126,15 +130,8 @@ function resizeEdgeWithRatio(
   return { x: cx - width / 2, y, width, height };
 }
 
-function anchorFor(handle: CornerHandle): AspectAnchor {
-  switch (handle) {
-    case 'tl':
-      return 'br';
-    case 'tr':
-      return 'bl';
-    case 'bl':
-      return 'tr';
-    case 'br':
-      return 'tl';
-  }
+/** Which corner of `rect` sits on the fixed point. It changes once the drag goes past that point. */
+function cornerAt(rect: Rect, fixed: Point): AspectAnchor {
+  if (rect.y < fixed.y) return rect.x < fixed.x ? 'br' : 'bl';
+  return rect.x < fixed.x ? 'tr' : 'tl';
 }

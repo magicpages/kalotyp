@@ -84,6 +84,29 @@ describe('resizeRectFromHandle — drag-through-anchor (sign flip)', () => {
 });
 
 describe('resizeRectFromHandle — aspect-ratio constraint', () => {
+  it.each([
+    ['tl', { x: 600, y: 600 }],
+    ['tr', { x: 200, y: 600 }],
+    ['bl', { x: 600, y: 200 }],
+    ['br', { x: 200, y: 200 }],
+  ] as const)('%s keeps the opposite corner in place, on every side of it', (handle, fixed) => {
+    for (const [dx, dy] of [
+      [150, 90],
+      [150, -90],
+      [-150, 90],
+      [-150, -90],
+    ] as const) {
+      const target = { x: fixed.x + dx, y: fixed.y + dy };
+      const r = resizeRectFromHandle(startRect, handle, target, { bounds, aspectRatio: 1 });
+      expect(r).toEqual({
+        x: dx > 0 ? fixed.x : fixed.x - 90,
+        y: dy > 0 ? fixed.y : fixed.y - 90,
+        width: 90,
+        height: 90,
+      });
+    }
+  });
+
   it('enforces 1:1 when dragging br', () => {
     const r = resizeRectFromHandle(startRect, 'br', { x: 800, y: 500 }, { bounds, aspectRatio: 1 });
     expect(r.width / r.height).toBeCloseTo(1);

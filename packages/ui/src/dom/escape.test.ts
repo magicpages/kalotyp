@@ -39,6 +39,17 @@ describe('onEscape', () => {
     expect(calls).toEqual(['nothing open', 'dialog']);
   });
 
+  it.each([{ isComposing: true }, { keyCode: 229 }])(
+    'leaves it to the input method while a word is being composed (%o)',
+    (composing) => {
+      const handler = vi.fn(() => true);
+      cleanups.push(onEscape(handler));
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, ...composing });
+      document.body.dispatchEvent(event);
+      expect(handler).not.toHaveBeenCalled();
+    },
+  );
+
   it('leaves the key alone when nobody uses it', () => {
     cleanups.push(onEscape(() => false));
     const page = vi.fn();

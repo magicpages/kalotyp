@@ -25,6 +25,7 @@ export {
   type UtilityNavElements,
   type UtilityNavEntry,
 } from './dom/build-util-nav.js';
+export { isEscape } from './dom/escape.js';
 export {
   type FocusTrapHandle,
   type InstallFocusTrapOptions,
